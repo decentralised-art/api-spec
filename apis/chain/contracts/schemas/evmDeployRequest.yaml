@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmDeployRequest
+type: object
+additionalProperties: false
+required: [kind, chain_id, from, name, bytecode, abi]
+description: >
+  Prepare a direct contract creation transaction. The wallet does not set a
+  recipient. To send complete initcode, including any constructor arguments,
+  provide an empty ABI and omit args. The total initcode must fit in 128 KiB.
+  Individual networks can impose lower limits.
+properties:
+  kind:
+    type: string
+    enum: [deploy]
+  chain_id:
+    $ref: evmChainId.yaml
+  from:
+    $ref: evmAddress.yaml
+  name:
+    type: string
+    minLength: 1
+    maxLength: 128
+    description: Trimmed catalogue name. Use the chain and address for identity.
+  bytecode:
+    allOf:
+      - $ref: evmBytecode.yaml
+    maxLength: 262146
+  abi:
+    $ref: evmAbi.yaml
+  args:
+    $ref: evmArguments.yaml
+  value:
+    $ref: evmAmount.yaml
+  dependencies:
+    $ref: evmDependencies.yaml

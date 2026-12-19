@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmGraph
+type: object
+required: [chain_id, address, direction, edges, truncated]
+properties:
+  chain_id:
+    $ref: evmChainId.yaml
+  address:
+    $ref: evmAddress.yaml
+  direction:
+    type: string
+    enum: [out, in]
+  edges:
+    type: array
+    maxItems: 500
+    items:
+      $ref: evmEdge.yaml
+  truncated:
+    type: boolean
+    description: True when the traversal reached a result bound and data may be omitted.

@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmOptionalAddress
+type: string
+nullable: true
+pattern: '^0x[a-fA-F0-9]{40}$'
+description: An EVM address or null when no address is set.

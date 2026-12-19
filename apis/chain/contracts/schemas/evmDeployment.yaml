@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmDeployment
+type: object
+required: [chain_id, address, name, owner, tx_hash, block_number, block_hash, code_hash]
+description: >
+  Confirmed deployment. Owner identifies the deploying account. Contract-specific
+  roles such as admin and the author of the source may be different.
+properties:
+  chain_id:
+    $ref: evmChainId.yaml
+  address:
+    $ref: evmAddress.yaml
+  name:
+    type: string
+  owner:
+    $ref: evmAddress.yaml
+  tx_hash:
+    $ref: evmHash.yaml
+  block_number:
+    $ref: evmBlockNumber.yaml
+  block_hash:
+    $ref: evmHash.yaml
+  code_hash:
+    $ref: evmHash.yaml

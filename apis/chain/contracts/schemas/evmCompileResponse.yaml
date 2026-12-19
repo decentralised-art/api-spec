@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmCompileResponse
+type: object
+required: [abi, bytecode, runtime_template, compiler, source_hashes, warnings, artifact_hash]
+description: >
+  Compilation output. The runtime template may contain placeholders for
+  immutable values that the constructor sets when it runs. The deployed code
+  hash is read separately from the chain.
+properties:
+  abi:
+    $ref: evmAbi.yaml
+  bytecode:
+    $ref: evmBytecode.yaml
+  runtime_template:
+    $ref: evmBytes.yaml
+  compiler:
+    type: string
+    description: Version of the Solidity compiler used.
+  source_hashes:
+    type: object
+    description: Keccak-256 hashes keyed by source unit name.
+    additionalProperties:
+      $ref: evmHash.yaml
+  warnings:
+    type: array
+    items:
+      type: string
+  artifact_hash:
+    $ref: evmHash.yaml

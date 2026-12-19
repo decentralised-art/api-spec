@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmCallRequest
+type: object
+additionalProperties: false
+required: [chain_id, to]
+description: >
+  Execute a call at a specific block. For a typed call without an ABI, the contract must
+  be in this service's catalogue. Supply a caller and value when simulation
+  depends on msg.sender or msg.value. For a raw call, set data and omit
+  method, abi and args. The raw path accepts empty calldata (0x) and does
+  not look up an ABI.
+oneOf:
+  - required: [method]
+    not:
+      required: [data]
+  - required: [data]
+    not:
+      anyOf:
+        - required: [method]
+        - required: [args]
+        - required: [abi]
+properties:
+  data:
+    allOf:
+      - $ref: evmBytes.yaml
+    maxLength: 262146
+  chain_id:
+    $ref: evmChainId.yaml
+  to:
+    $ref: evmAddress.yaml
+  abi:
+    $ref: evmAbi.yaml
+  method:
+    type: string
+    minLength: 1
+    maxLength: 2048
+    description: Method name or full ABI signature.
+  args:
+    $ref: evmArguments.yaml
+  from:
+    $ref: evmAddress.yaml
+  value:
+    $ref: evmAmount.yaml
+  block:
+    oneOf:
+      - $ref: evmBlockNumber.yaml
+      - type: string
+        enum: [latest, safe, finalized]
+example:
+  chain_id: 31337
+  to: "0x0000000000000000000000000000000000000011"
+  method: text()
+  block: latest

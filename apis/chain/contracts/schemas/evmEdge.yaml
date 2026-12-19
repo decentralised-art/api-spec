@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmEdge
+type: object
+required: [from, to, role, block_number, block_hash, source]
+description: >
+  A source contract points to a target in a named role. A null target records
+  a cleared link. The block identifies when the target was reported.
+properties:
+  from:
+    $ref: evmAddress.yaml
+  to:
+    $ref: evmOptionalAddress.yaml
+  role:
+    type: string
+  block_number:
+    $ref: evmBlockNumber.yaml
+  block_hash:
+    $ref: evmHash.yaml
+  source:
+    type: string
+    enum: [declared, getter, event]
+    description: Origin of this edge. Declared edges come from submitted metadata.
+  tx_hash:
+    type: string
+    pattern: '^0x[a-fA-F0-9]{64}$'
+    nullable: true
+    description: Transaction responsible for the observation, if known.
