@@ -115,3 +115,24 @@ console.log(await request("/watch" + query))
 A role can use a fixed declaration, a zero-argument address getter, a named address field from an event, or a combination. A zero address clears a link. The graph records configured relationships only. A declared link alone gives no evidence that one contract called another.
 
 Snapshots describe the indexed state at the end of the requested block. History covers direct links only. Check `truncated` for the 500-edge limit and `failed` for watcher problems. The reported `tip` is the highest synchronization target reached by the watcher. Individual roles can lag behind.
+
+## Follow an existing contract
+
+For a `Patch` deployed outside the service, use the public address and a confirmed block where its code already existed. Monitoring starts at that block, inclusive. The request creates no transaction or ownership claim. Include the ABI fragments for each getter or event.
+
+```js
+const address = process.env.PATCH_ADDRESS
+const from_block = Number(process.env.PATCH_START_BLOCK)
+const status = await request("/follow", {
+  chain_id, address, from_block, abi,
+  dependencies: [{
+    role: "source", getter: "source()",
+    event: "SourceChanged(address)", field: "next"
+  }]
+})
+console.log(status.roles)
+console.log(await request("/watch?chain_id=" + chain_id + "&address=" + address))
+console.log(await request("/dependencies/" + address + "?chain_id=" + chain_id))
+```
+
+Supply 1 to 32 unique roles. Each requires a getter or an event with its field. Fixed address declarations are excluded. Repeating an identical registration is safe. A conflicting role returns 409. With the address filter, `tracked` and `failed` count roles for this contract while `tip` remains global. Check each role's `indexed_through` before using historical results.

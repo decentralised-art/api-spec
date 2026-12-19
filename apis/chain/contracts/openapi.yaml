@@ -372,6 +372,46 @@ paths:
         default:
           $ref: "#/components/responses/Failure"
 
+  /contracts/follow:
+    post:
+      tags: [contracts]
+      operationId: POST_contractFollow
+      summary: Track dependencies of an existing contract
+      description: >
+        Observe an existing address from a confirmed block, including that
+        block. This registers dynamic getter and event rules without deploying
+        code or claiming ownership. An exact retry is idempotent. Conflicting
+        definitions for the same role return 409. An address with no code
+        at the starting block returns 404.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "schemas/evmFollowRequest.yaml" }
+      responses:
+        "200":
+          description: Watcher status for the specified address.
+          content:
+            application/json:
+              schema: { $ref: "schemas/evmWatch.yaml" }
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "404":
+          $ref: "#/components/responses/Error404"
+        "409":
+          description: The requested role conflicts with a previous registration.
+          content:
+            application/json:
+              schema: { $ref: "schemas/evmError.yaml" }
+        "422":
+          $ref: "#/components/responses/Error422"
+        "429":
+          $ref: "#/components/responses/Error429"
+        default:
+          $ref: "#/components/responses/Failure"
+
   /contracts/watch:
     get:
       tags: [contracts]
@@ -379,15 +419,20 @@ paths:
       summary: Inspect the dependency watcher
       description: >
         Check the last target block and the number of failed dynamic roles. Review
-        this before relying on the latest dependency state.
+        this before relying on the latest dependency state. Filter by address
+        to see individual roles and their last indexed blocks.
       parameters:
         - name: chain_id
           in: query
           required: true
           schema: { $ref: "schemas/evmChainId.yaml" }
+        - name: address
+          in: query
+          description: Restrict the counts and list roles for this contract.
+          schema: { $ref: "schemas/evmAddress.yaml" }
       responses:
         "200":
-          description: Dependency watcher status.
+          description: Dependency watcher status. Address and roles are included when filtered.
           content:
             application/json:
               schema: { $ref: "schemas/evmWatch.yaml" }
