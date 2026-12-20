@@ -23,3 +23,5 @@ allOf:
           block_number: { $ref: evmBlockNumber.yaml }
           beacon: { $ref: evmOptionalAddress.yaml }
           version_status: { type: string, enum: [known, unknown] }
+          artifact_status: { type: string, enum: [compiled, declared] }
+          compiler: { type: string, nullable: true }

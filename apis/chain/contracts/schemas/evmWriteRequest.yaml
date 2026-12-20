@@ -44,3 +44,7 @@ properties:
     $ref: evmAmount.yaml
   idempotency_key:
     $ref: evmIdempotencyKey.yaml
+  replace_id:
+    allOf:
+      - $ref: evmHash.yaml
+    description: Prepare a separately approved fee replacement of an existing pending transaction.

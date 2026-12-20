@@ -197,3 +197,5 @@ For simulation of a prepared write or deployment, pass `chain_id`, `intent_id` (
 Read `GET /watch` for the role's `start_hash`. Send `chain_id`, `address`, `role`, `expected_hash` and `action` to `POST /watch`. Use `disable` or `reanchor` with a new `from_block` for reanchoring. Wait for the new coverage before drawing conclusions.
 
 Use `GET /creations?chain_id=31337&strict=true` to find observed deployments, including contracts created outside this service. Optional filters include `creator`, `address` and outer `selector`. Inspect the frame and rollback status before attributing creation. The creator does not establish authorship. A write's `value` in a storage access is a word, not evidence that an address was called. Where a receipt exists but a trace is pending, request `GET /execution` with `receipt_only=true` to see the receipt without frames.
+
+For a deliberate fee replacement of a pending transaction use a new idempotency key and set `replace_id` to the earlier preparation ID. Preserve the original transaction content. Review the new proposal, compare the nonce, data and caps, and authorize separately.
