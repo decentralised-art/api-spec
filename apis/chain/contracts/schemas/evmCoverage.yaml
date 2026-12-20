@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmCoverage
+type: object
+required: [chain_id, from_block, tip, indexed_through, block_hash, complete, transactions, failed_block, error]
+description: >
+  Progress of the shared execution index on this network. Coverage applies
+  only to transactions in the recorded block range. It excludes simulations,
+  private reads and hypothetical future calls.
+properties:
+  chain_id:
+    $ref: evmChainId.yaml
+  from_block:
+    $ref: evmBlockNumber.yaml
+  tip:
+    allOf:
+      - $ref: evmBlockNumber.yaml
+    description: Confirmed block height targeted by this index.
+  indexed_through:
+    type: integer
+    nullable: true
+    minimum: 0
+    maximum: 9007199254740991
+    description: Last block in the contiguous indexed range, or null before the first block.
+  block_hash:
+    type: string
+    nullable: true
+    pattern: '^0x[a-fA-F0-9]{64}$'
+    description: Hash of indexed_through when available.
+  complete:
+    type: boolean
+    description: All block transactions from the configured start through tip have been traced.
+  transactions:
+    type: integer
+    minimum: 0
+    maximum: 9007199254740991
+    description: Transaction count in the index.
+  failed_block:
+    type: integer
+    nullable: true
+    minimum: 0
+    maximum: 9007199254740991
+    description: First blocked height, if an indexing failure occurred.
+  error:
+    type: string
+    nullable: true
+    description: Indexing failure diagnostic, or null.
+example:
+  chain_id: 31337
+  from_block: 0
+  tip: 12
+  indexed_through: 9
+  block_hash: "0x0000000000000000000000000000000000000000000000000000000000000001"
+  complete: false
+  transactions: 4
+  failed_block: null
+  error: null

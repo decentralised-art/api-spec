@@ -73,7 +73,9 @@ The example uses a placeholder target. Replace it with a real development contra
 
 ## Sign and confirm
 
-Review the code and independently verify the encoded transaction before signing. Check the chain, sender, recipient (absent for deployment), calldata, nonce, value, gas limit, both fee fields and `max_cost`. Use decimal strings for wei amounts and large integer arguments. A preparation reserves no nonce.
+Review the code and independently verify the encoded transaction before signing. Check the chain, sender, recipient (absent for deployment), calldata, nonce, value, gas limit, both fee fields and `max_cost`. Use decimal strings for wei amounts and large integer arguments. The service reserves the lowest available nonce starting at the node's pending count for this sender and chain. The reservation is local to this service. Submit proposals in nonce order. An external wallet can still consume a reserved nonce. Expiry releases an unused reservation and does not invalidate a signature in someone else's hands.
+
+A 409 `nonce_gap` from `/send` means this attempt was rejected before relay. Submit the lower nonce first, then explicitly retry the same proposal while it is valid. For 409 `nonce_used`, reconcile the wallet and prepare again if still needed. Treat connection failures as uncertain. Keep the transaction hash for recovery.
 
 Sign the exact type-2 transaction in a local wallet with an empty access list. Save `prepared.id` and the signed transaction hash before broadcasting. Either broadcast through your wallet or submit the signed bytes to `POST /send` as `{ id: prepared.id, raw_tx }` before `expires_at`. If submission times out, check the hash before retrying.
 
@@ -114,7 +116,7 @@ console.log(await request("/watch" + query))
 
 A role can use a fixed declaration, a zero-argument address getter, a named address field from an event, or a combination. A zero address clears a link. The graph records configured relationships only. A declared link alone gives no evidence that one contract called another.
 
-Snapshots describe the indexed state at the end of the requested block. History covers direct links only. Check `truncated` for the 500-edge limit and `failed` for watcher problems. The reported `tip` is the highest synchronization target reached by the watcher. Individual roles can lag behind.
+Snapshots describe the indexed state at the end of the requested block. History covers direct links only. Check `truncated` for the 500-edge limit and `failed` for watcher problems. The reported `tip` is the highest synchronization target reached by the watcher. Individual roles can lag behind. A getter samples the end of each confirmed block even when the rule also has an event. Unlogged intermediate changes within a single block can still be missed.
 
 ## Follow an existing contract
 
@@ -136,3 +138,46 @@ console.log(await request("/dependencies/" + address + "?chain_id=" + chain_id))
 ```
 
 Supply 1 to 32 unique roles. Each requires a getter or an event with its field. Fixed address declarations are excluded. Repeating an identical registration is safe. A conflicting role returns 409. With the address filter, `tracked` and `failed` count roles for this contract while `tip` remains global. Check each role's `indexed_through` before using historical results.
+
+## Discover candidates and simulate a specific call
+
+On the isolated Hardhat network (31337), `POST /discover` inspects runtime code, proxy configuration and a bounded set of address getters. Supply the ABI, use the catalogue by omitting it or supply `[]` to skip ABI-based checks. Compare the returned block and code hash when configuration changes. Address literals, getter results and proxy slots are candidates. A dynamic site can resolve to different addresses depending on the inputs. Check `unresolved` and `truncated` before using the findings.
+
+```js
+const inspection = await request("/discover", { chain_id, address: to, abi })
+console.log(inspection.findings, inspection.dynamic_sites, inspection.unresolved)
+
+const preview = await request("/simulate", {
+  chain_id, to, from, abi, block: inspection.block_number,
+  method: "connect(address)", args: [first]
+})
+if (preview.block_hash !== inspection.block_hash) throw Error("Block changed")
+console.log(preview.success, preview.return_data, preview.frames, preview.accesses)
+```
+
+The simulation accepts the same typed and raw inputs as `/call`. Include `from` and `value` when needed. The default sender is the zero address. A revert can return `success: false` with raw revert data. A simulation spends no funds, leaves contract state unchanged and creates no historical execution record.
+
+## Query indexed executions
+
+The local execution index traces every transaction in each scanned block, including deployments and contracts without declarations. The timer advances from `DCN_CONTRACTS_INDEX_FROM` (default 0) through the confirmed tip. `POST /index` can also advance it by 1–128 blocks per request (default 16). A trace supports up to 4,096 frames and 16,384 accesses. Other RPC and response limits can apply first. The index stops at the first gap and retries later. Use a node that serves historical traces and state for the requested interval.
+
+```js
+const progress = await request("/index", { chain_id, max_blocks: 16 })
+console.log(progress.indexed_through, progress.failed_block, progress.error)
+const coverage = await request("/index" + query)
+const height = receipt.block_number
+if (coverage.indexed_through === null || coverage.indexed_through < height ||
+    coverage.from_block > height) throw Error("Deployment block outside indexed history")
+
+const execution = await request("/execution" + query + "&tx_hash=" + tx_hash)
+console.log(execution.block_hash, execution.frames, execution.accesses)
+
+const page = await request("/observations/" + to + query +
+  "&direction=in&kind=call&strict=true&from_block=" + height +
+  "&to_block=" + coverage.indexed_through + "&limit=50&offset=0")
+console.log(page.items, page.total, page.complete, page.truncated)
+```
+
+Block bounds are inclusive. `strict=true` returns 409 on incomplete coverage of the requested range. Without strict mode, a partial response can be empty even when matching activity exists. Check range-level `complete` separately from the global `coverage.complete`. For pagination, keep the same bounds and increase `offset` by the returned item count while `truncated` is true. Recheck block hashes if the chain reorganizes.
+
+`direction=out` selects the initiating context and `in` selects the target. Use `kind=call` for call frames, `access` for state accesses or `all` for both. The empty path denotes a root and a child extends its parent's path. Delegation can run code at `to` using storage at `context`. An attempted call may have no code steps. A successful child may still be rolled back by an ancestor. Inspect `entered`, `success` and `reverted`. The index cannot see off-chain reads by other clients or guarantee future call targets.

@@ -3,13 +3,15 @@ openapi: 3.0.3
 
 info:
   title: decentralised.art EVM Contracts API
-  version: 0.1.0
+  version: 0.2.0
   description: |
     Optional service for ordinary EVM contracts on one configured network.
     Compile a closed set of Solidity sources or provide bytecode and a JSON
     ABI. Prepare transactions, sign them in the caller's wallet and confirm
     the resulting deployment or write. The catalogue tracks declared
     dependencies and changes exposed by configured getters or events.
+    Inspect candidate addresses in code, simulate traced calls, or query
+    indexed executions on the local Hardhat development chain (31337).
 
     Every route requires a separate service key, including health checks.
     Use a trusted backend client. Keep signing keys in the wallet. Send
@@ -124,7 +126,9 @@ paths:
       summary: Prepare an unsigned deployment or write
       description: >
         Encode constructor arguments or function parameters, estimate gas and
-        reserve a preparation ID. Verify all returned fields locally before signing.
+        reserve a preparation ID and nonce for this sender in the local service
+        until expiry. Other wallets may use the same nonce outside the service.
+        Verify all returned fields locally before signing.
         Preparation alone does not broadcast a transaction.
       requestBody:
         required: true
@@ -160,7 +164,10 @@ paths:
       description: >
         Submit the signed bytes for a matching preparation. Save the ID and local
         transaction hash before sending. If the result is uncertain, use confirm
-        with that hash before attempting another submission.
+        with that hash before attempting another submission. Submit prepared
+        transactions in nonce order. A 409 nonce_gap indicates rejection
+        before relay and permits an explicit retry after the gap is filled.
+        A 409 nonce_used means a different transaction consumed the nonce.
       requestBody:
         required: true
         content:
@@ -460,6 +467,253 @@ paths:
               schema: { $ref: "schemas/evmHealth.yaml" }
         "401":
           $ref: "#/components/responses/Error401"
+        "429":
+          $ref: "#/components/responses/Error429"
+        default:
+          $ref: "#/components/responses/Failure"
+
+  /contracts/discover:
+    post:
+      tags: [contracts]
+      operationId: POST_contractDiscover
+      summary: Inspect candidate contract dependencies
+      description: >
+        Inspect runtime code, proxy configuration and a bounded set of address
+        getters at a specified block. A candidate may never have been called.
+        Use observations for indexed activity and simulate for specific inputs.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "schemas/evmDiscoverRequest.yaml" }
+      responses:
+        "200":
+          description: Versioned findings, dynamic call sites and unresolved checks.
+          content:
+            application/json:
+              schema: { $ref: "schemas/evmDiscovery.yaml" }
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "404":
+          $ref: "#/components/responses/Error404"
+        "409":
+          description: The requested state or index coverage could not be confirmed.
+          content:
+            application/json:
+              schema: { $ref: "schemas/evmError.yaml" }
+        "422":
+          $ref: "#/components/responses/Error422"
+        "429":
+          $ref: "#/components/responses/Error429"
+        default:
+          $ref: "#/components/responses/Failure"
+
+  /contracts/index:
+    post:
+      tags: [contracts]
+      operationId: POST_contractIndex
+      summary: Advance the shared execution index
+      description: >
+        Trace a bounded batch of sequential blocks through the confirmed tip.
+        Indexing starts at the configured height, zero by default. A timer also
+        advances this index. The first gap stops the scan until a later pass
+        succeeds. Inspect complete, indexed_through and failed_block even on
+        a successful HTTP response. This writes only local index data.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "schemas/evmIndexRequest.yaml" }
+      responses:
+        "200":
+          description: Progress after this indexing pass.
+          content:
+            application/json:
+              schema: { $ref: "schemas/evmCoverage.yaml" }
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "409":
+          description: The requested state or index coverage could not be confirmed.
+          content:
+            application/json:
+              schema: { $ref: "schemas/evmError.yaml" }
+        "422":
+          $ref: "#/components/responses/Error422"
+        "429":
+          $ref: "#/components/responses/Error429"
+        default:
+          $ref: "#/components/responses/Failure"
+    get:
+      tags: [contracts]
+      operationId: GET_contractIndexStatus
+      summary: Inspect execution index coverage
+      description: >
+        Check the last contiguous indexed block, the confirmed tip and any
+        indexing failure. The separate watch endpoint reports configured roles.
+      parameters:
+        - name: chain_id
+          in: query
+          required: true
+          schema: { $ref: "schemas/evmChainId.yaml" }
+      responses:
+        "200":
+          description: Indexed range, transaction count and failure information.
+          content:
+            application/json:
+              schema: { $ref: "schemas/evmCoverage.yaml" }
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "409":
+          description: The requested state or index coverage could not be confirmed.
+          content:
+            application/json:
+              schema: { $ref: "schemas/evmError.yaml" }
+        "429":
+          $ref: "#/components/responses/Error429"
+        default:
+          $ref: "#/components/responses/Failure"
+
+  /contracts/execution:
+    get:
+      tags: [contracts]
+      operationId: GET_contractExecution
+      summary: Read an indexed transaction trace
+      description: >
+        Inspect frames and state accesses without an ABI or prior registration.
+        An unknown or not yet indexed transaction returns HTTP 404. Inspect
+        index coverage before interpreting this as absence of execution.
+      parameters:
+        - name: chain_id
+          in: query
+          required: true
+          schema: { $ref: "schemas/evmChainId.yaml" }
+        - name: tx_hash
+          in: query
+          required: true
+          schema: { $ref: "schemas/evmHash.yaml" }
+      responses:
+        "200":
+          description: Transaction, block, call tree and accesses.
+          content:
+            application/json:
+              schema: { $ref: "schemas/evmExecution.yaml" }
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "404":
+          $ref: "#/components/responses/Error404"
+        "409":
+          description: The requested state or index coverage could not be confirmed.
+          content:
+            application/json:
+              schema: { $ref: "schemas/evmError.yaml" }
+        "429":
+          $ref: "#/components/responses/Error429"
+        default:
+          $ref: "#/components/responses/Failure"
+
+  /contracts/observations/{address}:
+    get:
+      tags: [contracts]
+      operationId: GET_contractObservations
+      summary: Query observed dependencies in either direction
+      description: >
+        Retrieve indexed calls or state accesses for an address, including
+        transaction roots, failed attempts and effects rolled back by ancestors.
+        Results are ordered chronologically. Both block bounds are inclusive.
+        An empty partial page cannot establish that the address was unused.
+      parameters:
+        - $ref: "#/components/parameters/Address"
+        - name: chain_id
+          in: query
+          required: true
+          schema: { $ref: "schemas/evmChainId.yaml" }
+        - name: direction
+          in: query
+          description: Out selects the initiating context. In selects the target.
+          schema: { type: string, enum: [out, in], default: out }
+        - name: kind
+          in: query
+          schema: { type: string, enum: [call, access, all], default: call }
+        - name: from_block
+          in: query
+          description: Defaults to the configured start of the execution index.
+          schema: { $ref: "schemas/evmBlockNumber.yaml" }
+        - name: to_block
+          in: query
+          description: Defaults to the confirmed tip.
+          schema: { $ref: "schemas/evmBlockNumber.yaml" }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+        - name: offset
+          in: query
+          schema: { type: integer, minimum: 0, maximum: 9007199254740991, default: 0 }
+        - name: strict
+          in: query
+          description: Return HTTP 409 for incomplete coverage of the requested range.
+          schema: { type: boolean, default: false }
+      responses:
+        "200":
+          description: Matching records, page status and execution coverage.
+          content:
+            application/json:
+              schema: { $ref: "schemas/evmObservations.yaml" }
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "409":
+          description: The requested state or index coverage could not be confirmed.
+          content:
+            application/json:
+              schema: { $ref: "schemas/evmError.yaml" }
+        "429":
+          $ref: "#/components/responses/Error429"
+        default:
+          $ref: "#/components/responses/Failure"
+
+  /contracts/simulate:
+    post:
+      tags: [contracts]
+      operationId: POST_contractSimulate
+      summary: Simulate an EVM call with execution evidence
+      description: >
+        Trace a typed or raw call at the selected block without committing
+        state or writing to the execution index. The caller defaults to the zero
+        address. Supply from and value for caller-sensitive code. Inspect
+        success and return_data for a simulated revert.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "schemas/evmCallRequest.yaml" }
+      responses:
+        "200":
+          description: Simulated outcome, gas usage, frames and state accesses.
+          content:
+            application/json:
+              schema: { $ref: "schemas/evmSimulation.yaml" }
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "404":
+          $ref: "#/components/responses/Error404"
+        "409":
+          description: The requested state or index coverage could not be confirmed.
+          content:
+            application/json:
+              schema: { $ref: "schemas/evmError.yaml" }
+        "422":
+          $ref: "#/components/responses/Error422"
         "429":
           $ref: "#/components/responses/Error429"
         default:

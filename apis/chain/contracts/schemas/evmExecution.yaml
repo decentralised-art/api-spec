@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmExecution
+type: object
+required: [chain_id, tx_hash, block_number, block_hash, tx_index, success, frames, accesses]
+description: An indexed transaction and its execution evidence on the configured network.
+properties:
+  chain_id:
+    $ref: evmChainId.yaml
+  tx_hash:
+    $ref: evmHash.yaml
+  block_number:
+    $ref: evmBlockNumber.yaml
+  block_hash:
+    $ref: evmHash.yaml
+  tx_index:
+    type: integer
+    minimum: 0
+    maximum: 9007199254740991
+  success:
+    type: boolean
+  frames:
+    type: array
+    minItems: 1
+    maxItems: 4096
+    items: { $ref: evmFrame.yaml }
+  accesses:
+    type: array
+    maxItems: 16384
+    items: { $ref: evmAccess.yaml }
