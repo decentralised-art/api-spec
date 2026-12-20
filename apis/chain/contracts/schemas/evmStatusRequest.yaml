@@ -8,6 +8,7 @@ oneOf:
   - required: [id]
   - required: [idempotency_key]
 properties:
+  preflight: { type: boolean, enum: [true], description: Check current relay eligibility before signing. }
   chain_id: { $ref: evmChainId.yaml }
   id: { $ref: evmHash.yaml }
   idempotency_key: { $ref: evmIdempotencyKey.yaml }

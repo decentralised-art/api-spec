@@ -3,6 +3,10 @@
 title: EvmQueue
 type: object
 properties:
+  index_wait_ms: { type: integer, minimum: 0 }
+  oldest_job_ms: { type: integer, minimum: 0 }
+  index_active: { type: integer, minimum: 0, maximum: 1 }
+  index_waiting: { type: integer, minimum: 0, maximum: 1 }
   ledger_pending: { type: integer, minimum: 0 }
   index_unchanged_seconds: { type: number, minimum: 0 }
   stalled: { type: boolean }

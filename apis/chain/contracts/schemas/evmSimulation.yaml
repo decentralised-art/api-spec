@@ -5,6 +5,7 @@ type: object
 required: [simulated, chain_id, to, block_number, block_hash, data, return_data, result, success, gas_used, frames, accesses]
 description: A traced call at a specific block. No transaction or index entry is created.
 properties:
+  evidence_source: { type: string, enum: [primary, compared] }
   simulated:
     type: boolean
     enum: [true]

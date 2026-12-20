@@ -8,6 +8,8 @@ description: >
   only to transactions in the recorded block range. It excludes simulations,
   private reads and hypothetical future calls.
 properties:
+  evidence_source: { type: string, enum: [primary, compared] }
+  oldest_gap_seconds: { type: integer, minimum: 0, nullable: true }
   chain_id:
     $ref: evmChainId.yaml
   from_block:

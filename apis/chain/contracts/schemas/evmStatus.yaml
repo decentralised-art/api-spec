@@ -4,6 +4,7 @@ title: EvmStatus
 type: object
 required: [chain_id, id, status, proposal, attempts]
 properties:
+  preflight: { type: boolean, enum: [true] }
   chain_id: { $ref: evmChainId.yaml }
   id: { $ref: evmHash.yaml }
   status:
