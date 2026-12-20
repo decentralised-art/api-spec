@@ -17,6 +17,27 @@ properties:
     type: integer
     minimum: 0
     maximum: 9007199254740991
+  block_timestamp:
+    type: integer
+    minimum: 0
+    maximum: 9007199254740991
+    description: Unix timestamp of the containing block in seconds.
+  data:
+    allOf:
+      - $ref: evmBytes.yaml
+    description: Top-level transaction calldata or creation initcode.
+  value:
+    allOf:
+      - $ref: evmAmount.yaml
+    description: Native currency value supplied to the top-level transaction, in decimal wei.
+  return_data:
+    allOf:
+      - $ref: evmBytes.yaml
+    description: Raw top-level return or revert bytes from the trace. Empty bytes are 0x.
+  gas_used:
+    type: string
+    pattern: '^(0|[1-9][0-9]*)$'
+    description: Total gas used by this transaction in decimal gas units.
   success:
     type: boolean
   frames:

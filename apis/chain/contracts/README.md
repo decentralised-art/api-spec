@@ -171,12 +171,16 @@ if (coverage.indexed_through === null || coverage.indexed_through < height ||
 
 const execution = await request("/execution" + query + "&tx_hash=" + tx_hash)
 console.log(execution.block_hash, execution.frames, execution.accesses)
+console.log(execution.block_timestamp, execution.value, execution.gas_used)
+console.log(execution.data, execution.return_data)
 
 const page = await request("/observations/" + to + query +
   "&direction=in&kind=call&strict=true&from_block=" + height +
   "&to_block=" + coverage.indexed_through + "&limit=50&offset=0")
 console.log(page.items, page.total, page.complete, page.truncated)
 ```
+
+Where available, the transaction record includes `block_timestamp` in Unix seconds, top-level `data` (calldata or creation initcode), `value` in decimal wei, `gas_used` in decimal gas units and `return_data` from the trace. Check `success` to distinguish return bytes from revert bytes. An empty byte string is `0x`. Older records can omit these fields. Preserve missing values as unknown.
 
 Block bounds are inclusive. `strict=true` returns 409 on incomplete coverage of the requested range. Without strict mode, a partial response can be empty even when matching activity exists. Check range-level `complete` separately from the global `coverage.complete`. For pagination, keep the same bounds and increase `offset` by the returned item count while `truncated` is true. Recheck block hashes if the chain reorganizes.
 
