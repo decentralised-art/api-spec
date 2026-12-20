@@ -42,10 +42,20 @@ properties:
     type: boolean
   frames:
     type: array
-    minItems: 1
     maxItems: 4096
     items: { $ref: evmFrame.yaml }
   accesses:
     type: array
     maxItems: 16384
     items: { $ref: evmAccess.yaml }
+  trace_available: { type: boolean }
+  receipt_only: { type: boolean }
+oneOf:
+  - properties:
+      frames: { type: array, minItems: 1, items: { $ref: evmFrame.yaml } }
+      receipt_only: { type: boolean, enum: [false] }
+  - required: [receipt_only, trace_available]
+    properties:
+      receipt_only: { type: boolean, enum: [true] }
+      frames: { type: array, maxItems: 0, items: { $ref: evmFrame.yaml } }
+      accesses: { type: array, maxItems: 0, items: { $ref: evmAccess.yaml } }

@@ -11,7 +11,7 @@ properties:
   chain_id:
     $ref: evmChainId.yaml
   to:
-    $ref: evmAddress.yaml
+    $ref: evmOptionalAddress.yaml
   block_number:
     $ref: evmBlockNumber.yaml
   block_hash:
@@ -42,3 +42,9 @@ properties:
     type: array
     maxItems: 16384
     items: { $ref: evmAccess.yaml }
+  mode: { type: string, enum: [prepared, exploratory] }
+  intent_id: { type: string, nullable: true, pattern: '^0x[a-fA-F0-9]{64}$' }
+  predicted_address: { $ref: evmOptionalAddress.yaml }
+  assumptions:
+    type: object
+    additionalProperties: true

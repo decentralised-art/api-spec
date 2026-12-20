@@ -3,7 +3,7 @@ openapi: 3.0.3
 
 info:
   title: decentralised.art EVM Contracts API
-  version: 0.2.0
+  version: 0.3.0
   description: |
     Optional service for ordinary EVM contracts on one configured network.
     Compile a closed set of Solidity sources or provide bytecode and a JSON
@@ -11,7 +11,7 @@ info:
     the resulting deployment or write. The catalogue tracks declared
     dependencies and changes exposed by configured getters or events.
     Inspect candidate addresses in code, simulate traced calls, or query
-    indexed executions on the local Hardhat development chain (31337).
+    indexed executions on a configured tracing profile. Check readiness first.
 
     Every route requires a separate service key, including health checks.
     Use a trusted backend client. Keep signing keys in the wallet. Send
@@ -201,9 +201,9 @@ paths:
       summary: Check the receipt of a prepared transaction
       description: >
         Use the preparation ID and transaction hash, including when a wallet
-        broadcast the transaction itself. Repeat while status is pending. A
-        confirmed deployment enters the catalogue with its submitted dependency
-        definitions.
+        broadcast the transaction itself. Check the transaction outcome independently
+        of catalogue and observation status. Never sign a new transaction just
+        because metadata registration failed or the outcome remains unknown.
       requestBody:
         required: true
         content:
@@ -211,7 +211,7 @@ paths:
             schema: { $ref: "schemas/evmConfirmRequest.yaml" }
       responses:
         "200":
-          description: Pending, successfully mined or reverted transaction.
+          description: Transaction state and any independent metadata outcomes.
           content:
             application/json:
               schema: { $ref: "schemas/evmConfirmResponse.yaml" }
@@ -364,6 +364,15 @@ paths:
           in: query
           description: Include historical versions of direct links.
           schema: { type: boolean, default: false }
+        - name: strict
+          in: query
+          schema: { type: boolean, default: false }
+        - name: cursor
+          in: query
+          schema: { type: string, minLength: 1, maxLength: 2048 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 500 }
       responses:
         "200":
           description: Up to 500 edges. Check truncated and watch status before assuming completeness.
@@ -374,6 +383,8 @@ paths:
           $ref: "#/components/responses/Error400"
         "401":
           $ref: "#/components/responses/Error401"
+        "409":
+          $ref: "#/components/responses/Error409"
         "429":
           $ref: "#/components/responses/Error429"
         default:
@@ -420,6 +431,29 @@ paths:
           $ref: "#/components/responses/Failure"
 
   /contracts/watch:
+    post:
+      tags: [contracts]
+      operationId: POST_contractUpdateWatch
+      summary: Disable or reanchor a role using its previous start hash
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "schemas/evmWatchChange.yaml" }
+      responses:
+        "200":
+          description: Disable or reanchor a role using its previous start hash.
+          content:
+            application/json:
+              schema: { $ref: "schemas/evmWatch.yaml" }
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "409":
+          $ref: "#/components/responses/Error409"
+        default:
+          $ref: "#/components/responses/Failure"
     get:
       tags: [contracts]
       operationId: GET_contractWatch
@@ -518,8 +552,8 @@ paths:
       description: >
         Trace a bounded batch of sequential blocks through the confirmed tip.
         Indexing starts at the configured height, zero by default. A timer also
-        advances this index. The first gap stops the scan until a later pass
-        succeeds. Inspect complete, indexed_through and failed_block even on
+        advances this index. Incomplete ranges remain visible across
+        retries. Inspect complete, indexed_through, stale and gaps even on
         a successful HTTP response. This writes only local index data.
       requestBody:
         required: true
@@ -586,6 +620,7 @@ paths:
       summary: Read an indexed transaction trace
       description: >
         Inspect frames and state accesses without an ABI or prior registration.
+        Select receipt_only to request just a receipt when a trace is pending (409).
         An unknown or not yet indexed transaction returns HTTP 404. Inspect
         index coverage before interpreting this as absence of execution.
       parameters:
@@ -597,6 +632,9 @@ paths:
           in: query
           required: true
           schema: { $ref: "schemas/evmHash.yaml" }
+        - name: receipt_only
+          in: query
+          schema: { type: boolean, default: false }
       responses:
         "200":
           description: Transaction, block, call tree and accesses.
@@ -660,6 +698,9 @@ paths:
           in: query
           description: Return HTTP 409 for incomplete coverage of the requested range.
           schema: { type: boolean, default: false }
+        - name: cursor
+          in: query
+          schema: { type: string, minLength: 1, maxLength: 2048 }
       responses:
         "200":
           description: Matching records, page status and execution coverage.
@@ -689,12 +730,14 @@ paths:
         Trace a typed or raw call at the selected block without committing
         state or writing to the execution index. The caller defaults to the zero
         address. Supply from and value for caller-sensitive code. Inspect
-        success and return_data for a simulated revert.
+        success and return_data for a simulated revert. Alternatively provide
+        intent_id for a prepared transaction. Review the simulation assumptions
+        before signing. Later blocks may produce a different outcome.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "schemas/evmCallRequest.yaml" }
+            schema: { $ref: "schemas/evmSimulateRequest.yaml" }
       responses:
         "200":
           description: Simulated outcome, gas usage, frames and state accesses.
@@ -716,5 +759,113 @@ paths:
           $ref: "#/components/responses/Error422"
         "429":
           $ref: "#/components/responses/Error429"
+        default:
+          $ref: "#/components/responses/Failure"
+
+  /contracts/ready:
+    get:
+      tags: [contracts]
+      operationId: GET_contractReady
+      summary: Check RPC readiness and feature availability
+      responses:
+        "200":
+          description: Check RPC readiness and feature availability.
+          content:
+            application/json:
+              schema: { $ref: "schemas/evmReady.yaml" }
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "409":
+          $ref: "#/components/responses/Error409"
+        default:
+          $ref: "#/components/responses/Failure"
+
+  /contracts/metrics:
+    get:
+      tags: [contracts]
+      operationId: GET_contractMetrics
+      summary: Read operational counters and progress
+      responses:
+        "200":
+          description: Read operational counters and progress.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "409":
+          $ref: "#/components/responses/Error409"
+        default:
+          $ref: "#/components/responses/Failure"
+
+  /contracts/status:
+    post:
+      tags: [contracts]
+      operationId: POST_contractStatus
+      summary: Recover the recorded transaction state by ID or idempotency key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "schemas/evmStatusRequest.yaml" }
+      responses:
+        "200":
+          description: Recover the recorded transaction state by ID or idempotency key.
+          content:
+            application/json:
+              schema: { $ref: "schemas/evmStatus.yaml" }
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "409":
+          $ref: "#/components/responses/Error409"
+        default:
+          $ref: "#/components/responses/Failure"
+
+  /contracts/creations:
+    get:
+      tags: [contracts]
+      operationId: GET_contractCreations
+      summary: Find observed contract creations including external factories
+      parameters:
+        - name: chain_id
+          in: query
+          required: true
+          schema: { $ref: "schemas/evmChainId.yaml" }
+        - name: creator
+          in: query
+          schema: { $ref: "schemas/evmAddress.yaml" }
+        - name: address
+          in: query
+          schema: { $ref: "schemas/evmAddress.yaml" }
+        - name: selector
+          in: query
+          schema: { type: string, pattern: '^0x[a-fA-F0-9]{8}$' }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200 }
+        - name: cursor
+          in: query
+          schema: { type: string, minLength: 1, maxLength: 2048 }
+        - name: strict
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        "200":
+          description: Find observed contract creations including external factories.
+          content:
+            application/json:
+              schema: { $ref: "schemas/evmCreations.yaml" }
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "409":
+          $ref: "#/components/responses/Error409"
         default:
           $ref: "#/components/responses/Failure"

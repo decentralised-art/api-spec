@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmCreations
+type: object
+required: [chain_id, coverage, complete, truncated, next_cursor, items]
+properties:
+  chain_id: { $ref: evmChainId.yaml }
+  coverage: { $ref: evmCoverage.yaml }
+  complete: { type: boolean }
+  truncated: { type: boolean }
+  next_cursor: { type: string, nullable: true }
+  items:
+    type: array
+    maxItems: 200
+    items:
+      type: object
+      required: [address, creator, selector, block_number, block_hash, tx_index, tx_hash, frame]
+      properties:
+        address: { $ref: evmAddress.yaml }
+        creator: { $ref: evmAddress.yaml }
+        selector:
+          type: string
+          nullable: true
+          pattern: '^0x[a-fA-F0-9]{8}$'
+          description: Outer transaction method selector when available.
+        block_number: { $ref: evmBlockNumber.yaml }
+        block_hash: { $ref: evmHash.yaml }
+        tx_index: { type: integer, minimum: 0 }
+        tx_hash: { $ref: evmHash.yaml }
+        frame: { $ref: evmFrame.yaml }

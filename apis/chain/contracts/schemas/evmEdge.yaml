@@ -26,3 +26,12 @@ properties:
     pattern: '^0x[a-fA-F0-9]{64}$'
     nullable: true
     description: Transaction responsible for the observation, if known.
+  end_block:
+    type: integer
+    minimum: 0
+    nullable: true
+    description: Exclusive end of this relation, null while open.
+  sequence:
+    type: integer
+    minimum: -1
+    description: Order within the block including initial declarations.

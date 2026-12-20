@@ -42,3 +42,5 @@ properties:
     $ref: evmArguments.yaml
   value:
     $ref: evmAmount.yaml
+  idempotency_key:
+    $ref: evmIdempotencyKey.yaml

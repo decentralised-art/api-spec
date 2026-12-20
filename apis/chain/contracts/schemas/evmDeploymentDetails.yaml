@@ -10,3 +10,16 @@ allOf:
         $ref: evmAbi.yaml
       dependencies:
         $ref: evmDependencies.yaml
+      provenance:
+        type: object
+        description: Operator-supplied ABI or artifact metadata is not proof of authorship.
+        properties:
+          owner_role: { type: string, enum: [deployer] }
+          abi_status: { type: string, enum: [declared] }
+          artifact_hash: { type: string, nullable: true, pattern: '^0x[a-fA-F0-9]{64}$' }
+          code_hash: { $ref: evmHash.yaml }
+          implementation: { $ref: evmOptionalAddress.yaml }
+          implementation_code_hash: { type: string, nullable: true, pattern: '^0x[a-fA-F0-9]{64}$' }
+          block_number: { $ref: evmBlockNumber.yaml }
+          beacon: { $ref: evmOptionalAddress.yaml }
+          version_status: { type: string, enum: [known, unknown] }

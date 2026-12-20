@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmWatchChange
+type: object
+additionalProperties: false
+required: [chain_id, address, role, action, expected_hash]
+properties:
+  chain_id: { $ref: evmChainId.yaml }
+  address: { $ref: evmAddress.yaml }
+  role:
+    type: string
+    pattern: '^[a-zA-Z0-9_.-]{1,64}$'
+  action: { type: string, enum: [disable, reanchor] }
+  expected_hash: { $ref: evmHash.yaml }
+  from_block: { $ref: evmBlockNumber.yaml }
+oneOf:
+  - properties:
+      action: { type: string, enum: [reanchor] }
+    required: [from_block]
+  - properties:
+      action: { type: string, enum: [disable] }
+    not:
+      required: [from_block]

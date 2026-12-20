@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmReady
+type: object
+required: [ready, chain_id, capabilities]
+properties:
+  ready: { type: boolean }
+  chain_id: { $ref: evmChainId.yaml }
+  capabilities:
+    type: object
+    additionalProperties: true

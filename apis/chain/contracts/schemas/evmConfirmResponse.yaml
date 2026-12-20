@@ -10,7 +10,7 @@ properties:
     $ref: evmHash.yaml
   status:
     type: string
-    enum: [pending, mined, reverted]
+    enum: [pending, included, mined, reverted, replaced, unknown, orphaned]
     description: A mined result has passed the configured confirmation depth.
   block_number:
     $ref: evmBlockNumber.yaml
@@ -37,3 +37,12 @@ properties:
         index:
           type: integer
           minimum: 0
+  catalogue_status:
+    type: string
+    enum: [registered, empty_code, failed]
+  observation_status:
+    type: string
+    enum: [registered, conflict, failed]
+  warnings:
+    type: array
+    items: { type: string }

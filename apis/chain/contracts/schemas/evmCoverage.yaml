@@ -45,6 +45,24 @@ properties:
     type: string
     nullable: true
     description: Indexing failure diagnostic, or null.
+  scanned_through: { type: integer, nullable: true, minimum: 0 }
+  stale: { type: boolean }
+  gap_count: { type: integer, minimum: 0 }
+  receipt_count: { type: integer, minimum: 0 }
+  revision: { type: integer, minimum: 0 }
+  source_state: { type: string }
+  gaps:
+    type: array
+    maxItems: 64
+    items:
+      type: object
+      required: [block_number, error, attempts, category, receipts]
+      properties:
+        block_number: { $ref: evmBlockNumber.yaml }
+        error: { type: string }
+        attempts: { type: integer, minimum: 0 }
+        category: { type: string, enum: [temporary, limit, evidence] }
+        receipts: { type: boolean }
 example:
   chain_id: 31337
   from_block: 0

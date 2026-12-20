@@ -34,3 +34,7 @@ properties:
     $ref: evmAmount.yaml
   dependencies:
     $ref: evmDependencies.yaml
+  idempotency_key:
+    $ref: evmIdempotencyKey.yaml
+  artifact_hash:
+    $ref: evmHash.yaml

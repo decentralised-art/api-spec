@@ -19,3 +19,10 @@ properties:
   truncated:
     type: boolean
     description: True when the traversal reached a result bound and data may be omitted.
+  complete:
+    type: boolean
+    description: Coverage of the requested graph. Independent of page size.
+  indexed_through: { type: integer, minimum: 0, nullable: true }
+  tip: { type: integer, minimum: 0, nullable: true }
+  revision: { type: integer, minimum: 0 }
+  next_cursor: { type: string, nullable: true }

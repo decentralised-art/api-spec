@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmStatus
+type: object
+required: [chain_id, id, status, proposal, attempts]
+properties:
+  chain_id: { $ref: evmChainId.yaml }
+  id: { $ref: evmHash.yaml }
+  status:
+    type: string
+    enum: [prepared, expired, unknown, pending, included, mined, reverted, replaced, orphaned]
+  proposal: { $ref: evmPrepareResponse.yaml }
+  attempts: { type: integer, minimum: 0 }
+  tx_hash: { type: string, nullable: true, pattern: '^0x[a-fA-F0-9]{64}$' }
+  confirmation: { $ref: evmConfirmResponse.yaml }

@@ -33,3 +33,8 @@ properties:
   reverted:
     type: boolean
     description: The enclosing frame or one of its ancestors reverted.
+  value:
+    type: string
+    nullable: true
+    pattern: '^0x[a-fA-F0-9]{64}$'
+    description: Word written by SSTORE or TSTORE if available. Check reverted. A word alone is not proof of a call.

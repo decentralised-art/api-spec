@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmStatusRequest
+type: object
+required: [chain_id]
+additionalProperties: false
+oneOf:
+  - required: [id]
+  - required: [idempotency_key]
+properties:
+  chain_id: { $ref: evmChainId.yaml }
+  id: { $ref: evmHash.yaml }
+  idempotency_key: { $ref: evmIdempotencyKey.yaml }

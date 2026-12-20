@@ -86,7 +86,7 @@ if (receipt.status !== "mined") throw Error(receipt.status)
 const to = receipt.contract_address
 ```
 
-Repeat the confirmation request while pending. A reverted transaction does not create a catalogue entry. A successful confirmation records the deployment and its dependency rules. The catalogue covers deployments confirmed through this service.
+Repeat the confirmation request while pending. A reverted transaction does not create a catalogue entry. Inspect catalogue_status, observation_status and warnings separately from the transaction outcome. The catalogue covers deployments confirmed through this service.
 
 ## Read, reconnect and inspect history
 
@@ -116,7 +116,7 @@ console.log(await request("/watch" + query))
 
 A role can use a fixed declaration, a zero-argument address getter, a named address field from an event, or a combination. A zero address clears a link. The graph records configured relationships only. A declared link alone gives no evidence that one contract called another.
 
-Snapshots describe the indexed state at the end of the requested block. History covers direct links only. Check `truncated` for the 500-edge limit and `failed` for watcher problems. The reported `tip` is the highest synchronization target reached by the watcher. Individual roles can lag behind. A getter samples the end of each confirmed block even when the rule also has an event. Unlogged intermediate changes within a single block can still be missed.
+Snapshots describe the indexed state at the end of the requested block. History covers direct links only. Check `complete` for coverage, `truncated` for pagination and `failed` for watcher problems. Use `strict=true` to require coverage and `cursor` to continue a page with the returned `next_cursor`. The reported `tip` is the highest synchronization target reached by the watcher. Individual roles can lag behind. A getter samples the end of each confirmed block even when the rule also has an event. Unlogged intermediate changes within a single block can still be missed.
 
 ## Follow an existing contract
 
@@ -159,7 +159,7 @@ The simulation accepts the same typed and raw inputs as `/call`. Include `from` 
 
 ## Query indexed executions
 
-The local execution index traces every transaction in each scanned block, including deployments and contracts without declarations. The timer advances from `DCN_CONTRACTS_INDEX_FROM` (default 0) through the confirmed tip. `POST /index` can also advance it by 1–128 blocks per request (default 16). A trace supports up to 4,096 frames and 16,384 accesses. Other RPC and response limits can apply first. The index stops at the first gap and retries later. Use a node that serves historical traces and state for the requested interval.
+The local execution index traces every transaction in each scanned block, including deployments and contracts without declarations. The timer advances from `DCN_CONTRACTS_INDEX_FROM` (default 0) through the confirmed tip. `POST /index` can also advance it by 1–128 blocks per request (default 16). A trace supports up to 4,096 frames and 16,384 accesses. Other RPC and response limits can apply first. Gaps remain visible even as the scanner moves on. Check `scanned_through`, `indexed_through`, `gap_count`, `gaps` and `stale`. An authorized operator can request a heavy trace retry with `retry_heavy: true`. Use a node that serves historical traces and state for the requested interval.
 
 ```js
 const progress = await request("/index", { chain_id, max_blocks: 16 })
@@ -182,6 +182,18 @@ console.log(page.items, page.total, page.complete, page.truncated)
 
 Where available, the transaction record includes `block_timestamp` in Unix seconds, top-level `data` (calldata or creation initcode), `value` in decimal wei, `gas_used` in decimal gas units and `return_data` from the trace. Check `success` to distinguish return bytes from revert bytes. An empty byte string is `0x`. Older records can omit these fields. Preserve missing values as unknown.
 
-Block bounds are inclusive. `strict=true` returns 409 on incomplete coverage of the requested range. Without strict mode, a partial response can be empty even when matching activity exists. Check range-level `complete` separately from the global `coverage.complete`. For pagination, keep the same bounds and increase `offset` by the returned item count while `truncated` is true. Recheck block hashes if the chain reorganizes.
+Block bounds are inclusive. `strict=true` returns 409 on incomplete coverage of the requested range. Without strict mode, a partial response can be empty even when matching activity exists. Check range-level `complete` separately from the global `coverage.complete`. For pagination, keep the same bounds, omit offset and pass `next_cursor` as `cursor` while more pages are available. Restart after a revision conflict. Recheck block hashes if the chain reorganizes.
 
 `direction=out` selects the initiating context and `in` selects the target. Use `kind=call` for call frames, `access` for state accesses or `all` for both. The empty path denotes a root and a child extends its parent's path. Delegation can run code at `to` using storage at `context`. An attempted call may have no code steps. A successful child may still be rolled back by an ancestor. Inspect `entered`, `success` and `reverted`. The index cannot see off-chain reads by other clients or guarantee future call targets.
+
+## Recovery and evidence in 0.3.0
+
+Check `GET /ready` before using a feature. The health endpoint only reports configuration. Operators can inspect `GET /metrics`.
+
+Generate and persist a unique `idempotency_key` for each logical operation before preparing a transaction. Retry only with identical input and the original key. A recorded snapshot is available through `POST /status` with `chain_id` and exactly one of `id` or `idempotency_key`. Use `POST /confirm` to reconcile an external broadcast by ID and hash. An unknown outcome is not permission to spend again. Treat an artifact hash supplied by the deployer as a declaration.
+
+For simulation of a prepared write or deployment, pass `chain_id`, `intent_id` (the preparation ID) and optionally `block` to `POST /simulate`. Review the assumptions and block identity. Explorer calls can have different sender, gas and fee context. The chain state may change before execution.
+
+Read `GET /watch` for the role's `start_hash`. Send `chain_id`, `address`, `role`, `expected_hash` and `action` to `POST /watch`. Use `disable` or `reanchor` with a new `from_block` for reanchoring. Wait for the new coverage before drawing conclusions.
+
+Use `GET /creations?chain_id=31337&strict=true` to find observed deployments, including contracts created outside this service. Optional filters include `creator`, `address` and outer `selector`. Inspect the frame and rollback status before attributing creation. The creator does not establish authorship. A write's `value` in a storage access is a word, not evidence that an address was called. Where a receipt exists but a trace is pending, request `GET /execution` with `receipt_only=true` to see the receipt without frames.

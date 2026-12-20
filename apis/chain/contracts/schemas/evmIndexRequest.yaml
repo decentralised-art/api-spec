@@ -13,6 +13,9 @@ properties:
     maximum: 128
     default: 16
     description: Maximum number of contiguous blocks to index in this pass.
+  retry_heavy:
+    type: boolean
+    description: Allow a manual attempt to repair resource-limited traces.
 example:
   chain_id: 31337
   max_blocks: 16

@@ -36,3 +36,4 @@ properties:
     type: array
     maxItems: 200
     items: { $ref: evmObservation.yaml }
+  next_cursor: { type: string, nullable: true }
