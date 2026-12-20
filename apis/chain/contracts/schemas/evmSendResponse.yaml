@@ -10,4 +10,4 @@ properties:
     $ref: evmHash.yaml
   status:
     type: string
-    enum: [pending, mined]
+    enum: [pending, included, mined, reverted, replaced, unknown, orphaned]

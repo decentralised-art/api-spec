@@ -27,7 +27,7 @@ properties:
     description: Per-role indexing progress for the selected address.
     items:
       type: object
-      required: [role, from_block, indexed_through, failed]
+      required: [role, from_block, indexed_through, failed, start_hash, version]
       properties:
         role:
           type: string
@@ -44,5 +44,7 @@ properties:
           description: Last block indexed for this role, or null before the first block.
         failed:
           type: boolean
+        version: { type: integer, minimum: 1 }
         start_hash: { $ref: evmHash.yaml }
         disabled: { type: boolean }
+  anchor: { $ref: evmAnchor.yaml }

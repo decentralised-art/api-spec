@@ -12,3 +12,4 @@ properties:
     type: integer
     minimum: 0
     description: Number of catalogue entries matching the filter before pagination.
+  catalogue_anchor: { $ref: evmAnchor.yaml }

@@ -47,4 +47,7 @@ properties:
   predicted_address: { $ref: evmOptionalAddress.yaml }
   assumptions:
     type: object
+    properties:
+      balance: { $ref: evmAmount.yaml }
+      max_total_cost: { $ref: evmAmount.yaml }
     additionalProperties: true

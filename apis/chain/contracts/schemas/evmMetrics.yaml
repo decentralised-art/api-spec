@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmMetrics
+type: object
+properties:
+  queue: { $ref: evmQueue.yaml }
+  rpc_total:
+    type: object
+    description: Cumulative provider and index worker traffic across primary and control connections.
+    properties:
+      calls: { type: integer, minimum: 0 }
+      bytes: { type: integer, minimum: 0 }
+      ms: { type: number, minimum: 0 }
+      errors: { type: integer, minimum: 0 }
+additionalProperties: true

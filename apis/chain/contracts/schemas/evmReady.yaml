@@ -9,3 +9,14 @@ properties:
   capabilities:
     type: object
     additionalProperties: true
+  project: { type: string }
+  probes:
+    type: object
+    nullable: true
+    properties:
+      historical_call: { type: boolean }
+      trace_call: { type: boolean }
+      trace_transaction: { type: boolean }
+  queue: { $ref: evmQueue.yaml }
+  catalogue_anchor: { $ref: evmAnchor.yaml }
+  watch: { $ref: evmWatch.yaml }

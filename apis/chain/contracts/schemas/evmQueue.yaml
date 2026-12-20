@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmQueue
+type: object
+properties:
+  ledger_pending: { type: integer, minimum: 0 }
+  index_unchanged_seconds: { type: number, minimum: 0 }
+  stalled: { type: boolean }
+  oldest_gap: { type: integer, minimum: 0, nullable: true }
+  active: { type: integer, minimum: 0 }
+  compiling: { type: boolean }
+  ledger_running: { type: boolean }
+  graph_running: { type: boolean }
+  history_running: { type: boolean }

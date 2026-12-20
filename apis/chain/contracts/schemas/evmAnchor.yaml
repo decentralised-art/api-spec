@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmAnchor
+type: object
+nullable: true
+description: Confirmed block used to verify this local view, or null until pinned.
+required: [number, hash]
+properties:
+  number: { $ref: evmBlockNumber.yaml }
+  hash: { $ref: evmHash.yaml }

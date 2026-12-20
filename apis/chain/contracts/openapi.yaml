@@ -3,7 +3,7 @@ openapi: 3.0.3
 
 info:
   title: decentralised.art EVM Contracts API
-  version: 0.3.0
+  version: 0.4.0
   description: |
     Optional service for ordinary EVM contracts on one configured network.
     Compile a closed set of Solidity sources or provide bytecode and a JSON
@@ -129,7 +129,8 @@ paths:
         reserve a preparation ID and nonce for this sender in the local service
         until expiry. Other wallets may use the same nonce outside the service.
         Verify all returned fields locally before signing.
-        Preparation alone does not broadcast a transaction.
+        Preparation alone does not broadcast a transaction. Persist a unique
+        idempotency_key before the first attempt. Only chain 31337 permits omission.
       requestBody:
         required: true
         content:
@@ -168,6 +169,8 @@ paths:
         transactions in nonce order. A 409 nonce_gap indicates rejection
         before relay and permits an explicit retry after the gap is filled.
         A 409 nonce_used means a different transaction consumed the nonce.
+        To retry an unknown submission, check the hash and provide retry_unknown
+        with the current attempt count and the original signed bytes.
       requestBody:
         required: true
         content:
@@ -450,7 +453,7 @@ paths:
     post:
       tags: [contracts]
       operationId: POST_contractUpdateWatch
-      summary: Disable or reanchor a role using its previous start hash
+      summary: Disable, reanchor or replace one role using its current hash and version
       requestBody:
         required: true
         content:
@@ -458,7 +461,7 @@ paths:
             schema: { $ref: "schemas/evmWatchChange.yaml" }
       responses:
         "200":
-          description: Disable or reanchor a role using its previous start hash.
+          description: Disable, reanchor or replace one role using its current hash and version.
           content:
             application/json:
               schema: { $ref: "schemas/evmWatch.yaml" }
@@ -808,7 +811,7 @@ paths:
           description: Read operational counters and progress.
           content:
             application/json:
-              schema: { type: object, additionalProperties: true }
+              schema: { $ref: "schemas/evmMetrics.yaml" }
         "400":
           $ref: "#/components/responses/Error400"
         "401":
@@ -861,7 +864,16 @@ paths:
           schema: { $ref: "schemas/evmAddress.yaml" }
         - name: selector
           in: query
+          description: Four-byte selector on the creation transaction or a later successful direct call.
           schema: { type: string, pattern: '^0x[a-fA-F0-9]{8}$' }
+        - name: selector_scope
+          in: query
+          description: Restrict selector matching to creation or usage. Both restrictions require selector.
+          schema: { type: string, enum: [any, creation, usage], default: any }
+        - name: used
+          in: query
+          description: Filter by observed successful calls, including inner frames, after creation.
+          schema: { type: boolean }
         - name: limit
           in: query
           schema: { type: integer, minimum: 1, maximum: 200 }

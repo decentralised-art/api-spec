@@ -46,3 +46,7 @@ properties:
   warnings:
     type: array
     items: { type: string }
+  dependency_conflicts:
+    type: array
+    items: { type: string }
+    description: Role names requiring an explicit operator decision, independent of the receipt outcome.

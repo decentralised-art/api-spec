@@ -15,7 +15,7 @@ properties:
     description: Maximum number of contiguous blocks to index in this pass.
   retry_heavy:
     type: boolean
-    description: Allow a manual attempt to repair resource-limited traces.
+    description: Allow a manual repair attempt on one resource-limited block per pass, up to 64 MiB and 250000 steps per trace.
 example:
   chain_id: 31337
   max_blocks: 16

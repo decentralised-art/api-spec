@@ -37,7 +37,7 @@ properties:
     type: string
     minLength: 1
     maxLength: 2048
-    description: Method name or full ABI signature.
+    description: Unambiguous method name or canonical ABI signature with explicit integer sizes.
   args:
     $ref: evmArguments.yaml
   value:
@@ -48,3 +48,7 @@ properties:
     allOf:
       - $ref: evmHash.yaml
     description: Prepare a separately approved fee replacement of an existing pending transaction.
+anyOf:
+  - required: [idempotency_key]
+  - properties:
+      chain_id: { type: integer, enum: [31337] }

@@ -3,21 +3,39 @@
 title: EvmWatchChange
 type: object
 additionalProperties: false
-required: [chain_id, address, role, action, expected_hash]
+required: [chain_id, address, role, action, expected_hash, expected_version]
 properties:
   chain_id: { $ref: evmChainId.yaml }
   address: { $ref: evmAddress.yaml }
   role:
     type: string
     pattern: '^[a-zA-Z0-9_.-]{1,64}$'
-  action: { type: string, enum: [disable, reanchor] }
+  action: { type: string, enum: [disable, reanchor, replace] }
   expected_hash: { $ref: evmHash.yaml }
+  expected_version:
+    type: integer
+    minimum: 1
+    maximum: 9007199254740991
+    description: Current role version, required even when reusing the same block.
   from_block: { $ref: evmBlockNumber.yaml }
+  abi: { $ref: evmAbi.yaml }
+  dependency: { $ref: evmDependency.yaml }
 oneOf:
+  - properties:
+      action: { type: string, enum: [replace] }
+    required: [from_block, abi, dependency]
+    description: The replacement declaration must have the same role as the request.
   - properties:
       action: { type: string, enum: [reanchor] }
     required: [from_block]
+    not:
+      anyOf:
+        - required: [abi]
+        - required: [dependency]
   - properties:
       action: { type: string, enum: [disable] }
     not:
-      required: [from_block]
+      anyOf:
+        - required: [from_block]
+        - required: [abi]
+        - required: [dependency]

@@ -30,3 +30,4 @@ properties:
   at_block: { type: integer, minimum: 0, nullable: true }
   tracked: { type: integer, minimum: 0 }
   failed: { type: integer, minimum: 0 }
+  anchor: { $ref: evmAnchor.yaml }

@@ -28,3 +28,20 @@ properties:
         tx_index: { type: integer, minimum: 0 }
         tx_hash: { $ref: evmHash.yaml }
         frame: { $ref: evmFrame.yaml }
+        source: { type: string, enum: [execution_index] }
+        used:
+          type: boolean
+          description: A later successful call to this address was observed before the snapshot ended.
+        matched_usage:
+          type: boolean
+          description: The requested selector was seen in a successful later top-level call.
+        metadata:
+          type: object
+          description: Optional operator declaration for the creation, independent of execution evidence.
+          required: [source, revision, version, digest]
+          properties:
+            source: { type: string, enum: [operator_declared] }
+            revision: { type: integer, minimum: 1 }
+            version: { type: string }
+            digest: { type: string }
+            description: { type: string, nullable: true }

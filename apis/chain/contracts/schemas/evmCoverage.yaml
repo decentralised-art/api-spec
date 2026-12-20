@@ -45,6 +45,15 @@ properties:
     type: string
     nullable: true
     description: Indexing failure diagnostic, or null.
+  verified_through:
+    type: object
+    required: [headers, receipts, frames, accesses]
+    description: Last contiguous verified block per layer. Frames and accesses publish atomically.
+    properties:
+      headers: { type: integer, minimum: 0, nullable: true }
+      receipts: { type: integer, minimum: 0, nullable: true }
+      frames: { type: integer, minimum: 0, nullable: true }
+      accesses: { type: integer, minimum: 0, nullable: true }
   scanned_through: { type: integer, nullable: true, minimum: 0 }
   stale: { type: boolean }
   gap_count: { type: integer, minimum: 0 }
@@ -67,6 +76,7 @@ example:
   chain_id: 31337
   from_block: 0
   tip: 12
+  verified_through: { headers: 12, receipts: 11, frames: 9, accesses: 9 }
   indexed_through: 9
   block_hash: "0x0000000000000000000000000000000000000000000000000000000000000001"
   complete: false

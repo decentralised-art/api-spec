@@ -42,3 +42,7 @@ properties:
     allOf:
       - $ref: evmHash.yaml
     description: Prepare a separately approved fee replacement of an existing pending transaction.
+anyOf:
+  - required: [idempotency_key]
+  - properties:
+      chain_id: { type: integer, enum: [31337] }

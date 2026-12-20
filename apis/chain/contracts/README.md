@@ -30,6 +30,8 @@ async function request(path, body) {
 const { chain_id } = await request("/health")
 if (chain_id !== 31337) throw Error("Unexpected development network")
 
+// The following step assumes an explicitly enabled local compiler.
+// A client build can supply the ABI and bytecode directly.
 const { abi, bytecode, warnings } = await request("/compile", {
   entry: "Patch.sol",
   contract: "Patch",
@@ -59,6 +61,7 @@ const { abi, bytecode, warnings } = await request("/compile", {
 console.log(warnings)
 const first = "0x0000000000000000000000000000000000000011"
 const prepared = await request("/prepare", {
+  idempotency_key: "patch-demo-deployment-01",
   kind: "deploy", chain_id, from, name: "Patch", abi, bytecode,
   args: [first],
   dependencies: [{
@@ -69,7 +72,7 @@ const prepared = await request("/prepare", {
 console.log(prepared)
 ```
 
-The example uses a placeholder target. Replace it with a real development contract address to link two pieces. Provide all imported sources in the same compile request. You can also skip compilation and supply linked creation bytecode. To deploy complete initcode, pass `abi: []` and omit `args`.
+The example uses fixed keys for a single run and a placeholder target. Use new keys for distinct operations and persist each key before its first request. Replace it with a real development contract address to link two pieces. Provide all imported sources in the same compile request. You can also skip compilation and supply linked creation bytecode. To deploy complete initcode, pass `abi: []` and omit `args`.
 
 ## Sign and confirm
 
@@ -86,7 +89,7 @@ if (receipt.status !== "mined") throw Error(receipt.status)
 const to = receipt.contract_address
 ```
 
-Repeat the confirmation request while pending. A reverted transaction does not create a catalogue entry. Inspect catalogue_status, observation_status and warnings separately from the transaction outcome. The catalogue covers deployments confirmed through this service.
+Repeat the confirmation request while pending. A reverted transaction does not create a catalogue entry. Inspect catalogue_status, observation_status and warnings separately from the transaction outcome. A confirmation can list individual roles in `dependency_conflicts`. The catalogue records deployments confirmed through this service. The execution index can also locate external creations.
 
 ## Read, reconnect and inspect history
 
@@ -97,6 +100,7 @@ const current = await request("/call", { chain_id, to, method: "source()" })
 console.log(current.result[0], current.block_number)
 
 const change = await request("/prepare", {
+  idempotency_key: "patch-demo-connect-01",
   kind: "write", chain_id, from, to, abi: details.abi,
   method: "connect(address)", args: ["0x0000000000000000000000000000000000000022"]
 })
@@ -161,6 +165,10 @@ The simulation accepts the same typed and raw inputs as `/call`. Include `from` 
 
 The local execution index traces every transaction in each scanned block, including deployments and contracts without declarations. The timer advances from `DCN_CONTRACTS_INDEX_FROM` (default 0) through the confirmed tip. `POST /index` can also advance it by 1–128 blocks per request (default 16). A trace supports up to 4,096 frames and 16,384 accesses. Other RPC and response limits can apply first. Gaps remain visible even as the scanner moves on. Check `scanned_through`, `indexed_through`, `gap_count`, `gaps` and `stale`. An authorized operator can request a heavy trace retry with `retry_heavy: true`. Use a node that serves historical traces and state for the requested interval.
 
+`verified_through` reports contiguous coverage for headers, receipts, frames and accesses. The scanner publishes frames and accesses together. Missing child steps require evidence of an inert target or a supported native call. A failed trace needs a terminal instruction or evidence of an exceptional halt. Unverifiable traces leave a gap. Upgrading a database without this evidence checkpoint requires automatic replay of populated blocks while retaining their receipts.
+
+Normal traces allow 100,000 steps and a 32 MiB JSON response. A batch of up to four small executions (at most 35,000 gas used each) has an 8 MiB limit per response. Recovery processes one resource-limited block per pass, serially, with limits of 250,000 steps and 64 MiB per trace. Larger traces remain gaps. A transaction can require code checks at up to 128 distinct empty child targets. The profile assumes a trustworthy Cancun-compatible provider and checks internal consistency. It cannot prove the correctness of arbitrary provider data.
+
 ```js
 const progress = await request("/index", { chain_id, max_blocks: 16 })
 console.log(progress.indexed_through, progress.failed_block, progress.error)
@@ -186,16 +194,18 @@ Block bounds are inclusive. `strict=true` returns 409 on incomplete coverage of 
 
 `direction=out` selects the initiating context and `in` selects the target. Use `kind=call` for call frames, `access` for state accesses or `all` for both. The empty path denotes a root and a child extends its parent's path. Delegation can run code at `to` using storage at `context`. An attempted call may have no code steps. A successful child may still be rolled back by an ancestor. Inspect `entered`, `success` and `reverted`. The index cannot see off-chain reads by other clients or guarantee future call targets.
 
-## Recovery and evidence in 0.3.0
+## Recovery and evidence in 0.4.0
 
-Check `GET /ready` before using a feature. The health endpoint only reports configuration. Operators can inspect `GET /metrics`.
+Check the project, capabilities and probes in `GET /ready` before using a feature. An unavailable trace provider can leave ordinary reads available. Inspect `catalogue_anchor` for the verified catalogue height and hash. An absent anchor gives no such assurance. The health endpoint only reports configuration. Operators can inspect `queue` and `rpc_total` in `GET /metrics`. Counts include the primary and control connections and index worker.
 
-Generate and persist a unique `idempotency_key` for each logical operation before preparing a transaction. Retry only with identical input and the original key. A recorded snapshot is available through `POST /status` with `chain_id` and exactly one of `id` or `idempotency_key`. Use `POST /confirm` to reconcile an external broadcast by ID and hash. An unknown outcome is not permission to spend again. Treat an artifact hash supplied by the deployer as a declaration.
+Generate and persist a unique `idempotency_key` for each logical operation before preparing a transaction. Only the development chain 31337 permits omitting this key. Retry preparation with identical input and the original key. Spell overloaded methods with their canonical ABI signatures, such as `set(uint256)`. A recorded snapshot is available through `POST /status` with `chain_id` and exactly one of `id` or `idempotency_key`. Use `POST /confirm` to reconcile an external broadcast by ID and hash. If the hash remains unknown, reconcile it with the wallet. For a deliberate retry, pass the identical signed bytes and ID to `POST /send` with `retry_unknown` equal to the latest `attempts` count. This acknowledges one unresolved attempt and can re-submit a previously signed transaction after proposal expiry. A stale attempt count can produce `retry_conflict`. Do not prepare another transaction to resolve an uncertain response. Treat an artifact hash supplied by the deployer as a declaration.
 
-For simulation of a prepared write or deployment, pass `chain_id`, `intent_id` (the preparation ID) and optionally `block` to `POST /simulate`. Review the assumptions and block identity. Explorer calls can have different sender, gas and fee context. The chain state may change before execution.
+For simulation of a prepared write or deployment, pass `chain_id`, `intent_id` (the preparation ID) and optionally `block` to `POST /simulate`. Review the assumptions and block identity. The selected sender balance must cover the value and gas limit at the maximum fee, otherwise the service returns HTTP 409 `insufficient_funds`. The response reports `assumptions.balance` and `assumptions.max_total_cost` as decimal strings in wei. Explorer calls can have different sender, gas and fee context. The chain state may change before execution.
 
-Read `GET /watch` for the role's `start_hash`. Send `chain_id`, `address`, `role`, `expected_hash` and `action` to `POST /watch`. Use `disable` or `reanchor` with a new `from_block` for reanchoring. Wait for the new coverage before drawing conclusions.
+Read `GET /watch` for the role's `start_hash` and `version`. Send both as `expected_hash` and `expected_version` alongside `chain_id`, `address`, `role` and `action` to `POST /watch`. With `disable`, omit any start block and rule. With `reanchor`, supply `from_block`. With `replace`, supply `from_block`, `abi` and one `dependency` whose role matches the request. Re-read the version after each decision, including changes at the same hash. Wait for coverage and inspect `anchor` on graph and watch responses. Each edge carries the role version that recorded it.
 
-Use `GET /creations?chain_id=31337&strict=true` to find observed deployments, including contracts created outside this service. Optional filters include `creator`, `address` and outer `selector`. Inspect the frame and rollback status before attributing creation. The creator does not establish authorship. A write's `value` in a storage access is a word, not evidence that an address was called. Where a receipt exists but a trace is pending, request `GET /execution` with `receipt_only=true` to see the receipt without frames.
+Use `GET /creations?chain_id=31337&strict=true` to find observed deployments, including contracts created outside this service. Filter by `creator`, `address`, `used` or `selector`. For example, `GET /creations?chain_id=31337&selector=0x12345678&selector_scope=usage&strict=true` finds successful later direct transactions with that calldata prefix. Use `selector_scope=creation` for the outer transaction that created a contract. The default `any` includes either match. The item’s `selector` always describes creation and `matched_usage` refers to a later direct call matching the filter. A prefix cannot establish a unique ABI signature. The broader `used` flag includes successful inner calls with no available selector. Rolled back calls do not count. A false value on an incomplete index leaves open the possibility of unobserved usage.
+
+Creation evidence carries `source=execution_index`. Optional `metadata` comes from the operator's declaration for that exact address, block and hash. It has its own source, revision, version and digest. Inspect the frame and rollback status before attributing creation. The creator does not establish authorship. A write's `value` in a storage access is a word, not evidence that an address was called. Where a receipt exists but a trace is pending, request `GET /execution` with `receipt_only=true` to see the receipt without frames.
 
 For a deliberate fee replacement of a pending transaction use a new idempotency key and set `replace_id` to the earlier preparation ID. Preserve the original transaction content. Review the new proposal, compare the nonce, data and caps, and authorize separately.

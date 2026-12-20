@@ -2,7 +2,7 @@
 
 title: EvmEdge
 type: object
-required: [from, to, role, block_number, block_hash, source]
+required: [from, to, role, block_number, block_hash, source, version]
 description: >
   A source contract points to a target in a named role. A null target records
   a cleared link. The block identifies when the target was reported.
@@ -35,3 +35,4 @@ properties:
     type: integer
     minimum: -1
     description: Order within the block including initial declarations.
+  version: { type: integer, minimum: 1 }
