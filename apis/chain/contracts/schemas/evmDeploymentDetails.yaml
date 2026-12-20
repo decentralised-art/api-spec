@@ -23,5 +23,12 @@ allOf:
           block_number: { $ref: evmBlockNumber.yaml }
           beacon: { $ref: evmOptionalAddress.yaml }
           version_status: { type: string, enum: [known, unknown] }
-          artifact_status: { type: string, enum: [compiled, declared] }
+          artifact_status:
+            type: string
+            enum: [compiled, declared]
+            description: Compiled means this service matched the supplied ABI and creation bytecode against its local compiler result. The on-chain runtime may differ, for example when a constructor sets immutable values.
           compiler: { type: string, nullable: true }
+          creation_hash: { type: string, nullable: true, pattern: '^0x[a-fA-F0-9]{64}$' }
+          initcode_hash: { type: string, nullable: true, pattern: '^0x[a-fA-F0-9]{64}$' }
+          runtime_template_hash: { type: string, nullable: true, pattern: '^0x[a-fA-F0-9]{64}$' }
+          runtime_template_matches: { type: boolean, nullable: true }

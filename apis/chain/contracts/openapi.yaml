@@ -280,6 +280,22 @@ paths:
           in: query
           description: Name fragment or address.
           schema: { type: string, maxLength: 128 }
+        - name: q_method
+          in: query
+          description: Function name or canonical method signature.
+          schema: { type: string, minLength: 1 }
+        - name: q_abi
+          in: query
+          description: Comma-separated canonical function input types.
+          schema: { type: string }
+        - name: q_status
+          in: query
+          description: Filter by artifact provenance.
+          schema: { type: string, enum: [compiled, declared] }
+        - name: q_used
+          in: query
+          description: Filter by presence of a successful incoming call in complete indexed history.
+          schema: { type: boolean }
         - name: limit
           in: query
           schema: { type: integer, minimum: 1, maximum: 100, default: 25 }

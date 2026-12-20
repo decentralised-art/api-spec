@@ -48,6 +48,8 @@ properties:
     type: array
     maxItems: 16384
     items: { $ref: evmAccess.yaml }
+  stale: { type: boolean }
+  source_state: { type: string }
   trace_available: { type: boolean }
   receipt_only: { type: boolean }
 oneOf:
