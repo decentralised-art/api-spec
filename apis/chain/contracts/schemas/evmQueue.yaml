@@ -16,3 +16,18 @@ properties:
   ledger_running: { type: boolean }
   graph_running: { type: boolean }
   history_running: { type: boolean }
+
+  event_outstanding:
+    type: integer
+    minimum: 0
+    maximum: 128
+    description: Admitted feed and change-page reads, including those waiting for a worker.
+  event_backlog:
+    type: integer
+    minimum: 0
+    maximum: 128
+    description: Feed reservations beyond the regular admission window. This is not a count of busy threads.
+  outstanding:
+    type: integer
+    minimum: 0
+    description: All admitted requests, including the bounded event read queue.

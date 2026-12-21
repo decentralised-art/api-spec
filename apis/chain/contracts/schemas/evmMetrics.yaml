@@ -5,9 +5,27 @@ type: object
 properties:
   events: { $ref: evmEventState.yaml }
   queue: { $ref: evmQueue.yaml }
+  jobs:
+    type: object
+    additionalProperties: true
+    properties:
+      events:
+        type: object
+        additionalProperties: true
+        properties:
+          providers:
+            type: object
+            description: Slots used for the last successful event synchronization. Zero is the primary, one the reference and two through five the configured standbys. Counters reset at startup.
+            properties:
+              primary_slot: { type: integer, minimum: 0, maximum: 5 }
+              reference_slot: { type: integer, minimum: 1, maximum: 5, nullable: true }
+              standbys: { type: integer, minimum: 0, maximum: 4 }
+              failures: { type: integer, minimum: 0 }
+              switches: { type: integer, minimum: 0 }
+              head_retries: { type: integer, minimum: 0 }
   rpc_total:
     type: object
-    description: Cumulative provider and index worker traffic across primary and control connections.
+    description: Cumulative provider and index worker traffic across primary, control and standby connections.
     properties:
       calls: { type: integer, minimum: 0 }
       bytes: { type: integer, minimum: 0 }
