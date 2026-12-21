@@ -4,6 +4,7 @@ title: EvmReady
 type: object
 required: [ready, chain_id, capabilities]
 properties:
+  events: { $ref: evmEventState.yaml }
   ready: { type: boolean }
   chain_id: { $ref: evmChainId.yaml }
   capabilities:

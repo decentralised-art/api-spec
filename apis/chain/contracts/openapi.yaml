@@ -897,3 +897,158 @@ paths:
           $ref: "#/components/responses/Error409"
         default:
           $ref: "#/components/responses/Failure"
+
+  /contracts/events:
+    get:
+      tags: [contracts]
+      operationId: GET_contractEvents
+      summary: Read indexed EVM logs in reverse chain order
+      description: >
+        Requires read access and the optional universal event index.
+        Reads a local snapshot without contacting the RPC provider.
+        Inspect sync.phase and the retained bounds before relying on coverage.
+      parameters:
+        - name: address
+          in: query
+          style: form
+          explode: false
+          schema:
+            type: array
+            minItems: 1
+            maxItems: 100
+            items: { $ref: schemas/evmAddress.yaml }
+        - { name: topic0, in: query, schema: { $ref: schemas/evmHash.yaml } }
+        - { name: tx_hash, in: query, schema: { $ref: schemas/evmHash.yaml } }
+        - { name: from_block, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: to_block, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: cursor, in: query, schema: { type: string, maxLength: 768 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+        - { name: finalized, in: query, schema: { type: boolean, default: false } }
+        - { name: include_data, in: query, schema: { type: boolean, default: false } }
+      responses:
+        "200":
+          description: Indexed log snapshot.
+          content:
+            application/json:
+              schema: { $ref: schemas/evmEventPage.yaml }
+        "400": { $ref: "#/components/responses/Error400" }
+        "401": { $ref: "#/components/responses/Error401" }
+        "404": { $ref: "#/components/responses/Error404" }
+        "409":
+          description: The chain, synchronization lock or cursor no longer matches. On stale_cursor reload the newest page.
+          content:
+            application/json:
+              schema: { $ref: schemas/evmError.yaml }
+        "429": { $ref: "#/components/responses/Error429" }
+        default: { $ref: "#/components/responses/Failure" }
+
+  /contracts/event-changes:
+    get:
+      tags: [contracts]
+      operationId: GET_contractEventChanges
+      summary: Poll new indexed logs in ascending chain order
+      description: >
+        Requires read access and the optional universal event index.
+        Reads a local snapshot without contacting the RPC provider.
+        Inspect sync.phase and the retained bounds before relying on coverage.
+      parameters:
+        - name: address
+          in: query
+          style: form
+          explode: false
+          schema:
+            type: array
+            minItems: 1
+            maxItems: 100
+            items: { $ref: schemas/evmAddress.yaml }
+        - { name: topic0, in: query, schema: { $ref: schemas/evmHash.yaml } }
+        - { name: tx_hash, in: query, schema: { $ref: schemas/evmHash.yaml } }
+        - { name: from_block, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: to_block, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: cursor, in: query, schema: { type: string, maxLength: 768 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+        - { name: finalized, in: query, schema: { type: boolean, default: false } }
+        - { name: include_data, in: query, schema: { type: boolean, default: false } }
+      responses:
+        "200":
+          description: Indexed log snapshot.
+          content:
+            application/json:
+              schema: { $ref: schemas/evmEventPage.yaml }
+        "400": { $ref: "#/components/responses/Error400" }
+        "401": { $ref: "#/components/responses/Error401" }
+        "404": { $ref: "#/components/responses/Error404" }
+        "409":
+          description: The chain, synchronization lock or cursor no longer matches. On stale_cursor reload the newest page.
+          content:
+            application/json:
+              schema: { $ref: schemas/evmError.yaml }
+        "429": { $ref: "#/components/responses/Error429" }
+        default: { $ref: "#/components/responses/Failure" }
+
+  /contracts/event-index:
+    get:
+      tags: [contracts]
+      operationId: GET_contractEventIndex
+      summary: Inspect local EVM log coverage and last synchronization
+      description: >
+        Requires read access and the optional universal event index.
+        Reads a local snapshot without contacting the RPC provider.
+        Inspect sync.phase and the retained bounds before relying on coverage.
+      responses:
+        "200":
+          description: Indexed log snapshot.
+          content:
+            application/json:
+              schema: { $ref: schemas/evmEventState.yaml }
+        "400": { $ref: "#/components/responses/Error400" }
+        "401": { $ref: "#/components/responses/Error401" }
+        "404": { $ref: "#/components/responses/Error404" }
+        "409":
+          description: The chain, synchronization lock or cursor no longer matches. On stale_cursor reload the newest page.
+          content:
+            application/json:
+              schema: { $ref: schemas/evmError.yaml }
+        "429": { $ref: "#/components/responses/Error429" }
+        default: { $ref: "#/components/responses/Failure" }
+    post:
+      tags: [contracts]
+      operationId: POST_contractEventIndex
+      summary: Run one bounded event indexing pass
+      description: Requires admin access. The service chooses the node and resumes its own checkpoint.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                chain_id: { $ref: schemas/evmChainId.yaml }
+                max_blocks: { type: integer, minimum: 1, maximum: 128 }
+      responses:
+        "200":
+          description: Committed progress.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [more, indexed, logs, rolled_back, tip, head, finalized]
+                properties:
+                  more: { type: boolean }
+                  indexed: { type: integer }
+                  logs: { type: integer }
+                  rolled_back: { type: integer }
+                  tip: { type: integer }
+                  head: { type: integer }
+                  finalized: { type: integer }
+        "400": { $ref: "#/components/responses/Error400" }
+        "401": { $ref: "#/components/responses/Error401" }
+        "404": { $ref: "#/components/responses/Error404" }
+        "409":
+          description: The chain, synchronization lock or cursor no longer matches. On stale_cursor reload the newest page.
+          content:
+            application/json:
+              schema: { $ref: schemas/evmError.yaml }
+        "429": { $ref: "#/components/responses/Error429" }
+        default: { $ref: "#/components/responses/Failure" }

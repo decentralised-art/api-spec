@@ -3,6 +3,7 @@
 title: EvmMetrics
 type: object
 properties:
+  events: { $ref: evmEventState.yaml }
   queue: { $ref: evmQueue.yaml }
   rpc_total:
     type: object

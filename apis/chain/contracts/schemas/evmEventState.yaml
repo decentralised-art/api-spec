@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmEventState
+type: object
+required: [chain_id, genesis, start, earliest, tip, indexed_through, finalized, revision, sync]
+properties:
+  chain_id: { $ref: evmChainId.yaml }
+  genesis: { $ref: evmHash.yaml }
+  start: { type: integer, format: int64, minimum: 0 }
+  earliest:
+    type: integer
+    description: First retained height or configured start before the first block arrives.
+  tip:
+    type: integer
+    description: Last committed height, initially one below start.
+  indexed_through:
+    type: integer
+    nullable: true
+    description: Last committed height or null before ingestion.
+  tip_hash:
+    type: string
+    nullable: true
+    description: Upper anchor returned by the event-index status endpoint.
+  finalized:
+    type: integer
+    description: Finality floor for this source, or -1 when unknown.
+  revision:
+    type: integer
+    minimum: 0
+    description: Increases whenever the worker replaces a previously indexed branch.
+  sync:
+    type: object
+    required: [phase, poll_ms, batch_blocks, keep_blocks, last_success_ms, last_failure_ms, failure_code, consecutive_failures]
+    properties:
+      phase: { type: string, enum: [pending, current, catching_up, degraded, snapshot] }
+      poll_ms: { type: integer, minimum: 0 }
+      batch_blocks: { type: integer, minimum: 1, maximum: 128 }
+      keep_blocks: { type: integer, minimum: 0 }
+      last_success_ms: { type: integer, format: int64, nullable: true }
+      last_failure_ms: { type: integer, format: int64, nullable: true }
+      failure_code: { type: string, nullable: true }
+      consecutive_failures: { type: integer, minimum: 0 }
