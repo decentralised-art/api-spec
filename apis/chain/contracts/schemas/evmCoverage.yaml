@@ -8,6 +8,11 @@ description: >
   only to transactions in the recorded block range. It excludes simulations,
   private reads and hypothetical future calls.
 properties:
+  receipt_only:
+    type: boolean
+    description: >
+      The receipts-v1 profile indexes receipts without requesting execution traces.
+      GET /contracts/live-calls reports operator-supplied calls separately.
   selection:
     description: Present only in selective tracing mode. Completion applies solely to the configured selection.
     allOf:
@@ -41,7 +46,7 @@ properties:
     nullable: true
     minimum: 0
     maximum: 9007199254740991
-    description: Last contiguous fully traced block. Null before the first such block and in selective mode.
+    description: Last contiguous fully traced block. Null before the first such block and in selective or receipt-only mode.
   block_hash:
     type: string
     nullable: true
@@ -49,7 +54,7 @@ properties:
     description: Hash of indexed_through when available.
   complete:
     type: boolean
-    description: All block transactions from the configured start through tip have been traced. Always false in selective mode.
+    description: All block transactions from the configured start through tip have been traced. Always false in selective or receipt-only mode.
   transactions:
     type: integer
     minimum: 0
@@ -68,7 +73,7 @@ properties:
   verified_through:
     type: object
     required: [headers, receipts, frames, accesses]
-    description: Last contiguous verified block per layer. Frames and accesses are null in selective mode.
+    description: Last contiguous verified block per layer. Frames and accesses are null in selective or receipt-only mode.
     properties:
       headers: { type: integer, minimum: 0, nullable: true }
       receipts: { type: integer, minimum: 0, nullable: true }

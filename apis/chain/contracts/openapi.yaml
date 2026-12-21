@@ -676,6 +676,105 @@ paths:
         default:
           $ref: "#/components/responses/Failure"
 
+  /contracts/live-calls:
+    post:
+      tags: [contracts]
+      operationId: POST_contractLiveCalls
+      summary: Import an operator's Geth call report
+      description: >
+        Requires admin access. Import one block or a contiguous transaction
+        prefix into the local call index. The block hash, parent and receipt
+        data must agree with local history. Repeating an identical prefix is
+        safe. A longer matching prefix extends coverage for that source.
+        The source label and internal calls are operator-reported. They do
+        not count as independently verified traces in the execution index.
+        Removing an orphaned block from history also removes its call reports.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "schemas/evmLiveCallsReport.yaml" }
+      responses:
+        "200":
+          description: Coverage for this block and source after the atomic import.
+          content:
+            application/json:
+              schema: { $ref: "schemas/evmLiveCallsAck.yaml" }
+        "400": { $ref: "#/components/responses/Error400" }
+        "401": { $ref: "#/components/responses/Error401" }
+        "409":
+          description: >
+            Retry live_block_pending after the local history has indexed
+            the block and its receipts. A hash or parent mismatch returns
+            live_block_mismatch. A receipt mismatch returns live_receipt_mismatch.
+            Conflicting calls for a previously accepted transaction from this
+            source return live_conflict.
+          content:
+            application/json:
+              schema: { $ref: "schemas/evmError.yaml" }
+        "429": { $ref: "#/components/responses/Error429" }
+        default: { $ref: "#/components/responses/Failure" }
+    get:
+      tags: [contracts]
+      operationId: GET_contractLiveCalls
+      summary: Query operator-reported Geth calls
+      description: >
+        Requires read access, chain_id and at least one of address, tx_hash
+        or height. Filters are combined. Choose a single height or an inclusive
+        block interval. Results are ordered by descending height, then ascending
+        transaction index, source and frame position. Both live and replay
+        reports may describe the same transaction. An empty page cannot prove
+        the absence of an interaction.
+      parameters:
+        - name: chain_id
+          in: query
+          required: true
+          schema: { $ref: "schemas/evmChainId.yaml" }
+        - name: address
+          in: query
+          schema: { $ref: "schemas/evmAddress.yaml" }
+        - name: direction
+          in: query
+          description: Only with address. Defaults to in for the target. Use out for the sender.
+          schema: { type: string, enum: [in, out] }
+        - name: tx_hash
+          in: query
+          schema: { $ref: "schemas/evmHash.yaml" }
+        - name: height
+          in: query
+          description: A single block. Omit from_block and to_block.
+          schema: { $ref: "schemas/evmBlockNumber.yaml" }
+        - name: from_block
+          in: query
+          schema: { $ref: "schemas/evmBlockNumber.yaml" }
+        - name: to_block
+          in: query
+          schema: { $ref: "schemas/evmBlockNumber.yaml" }
+        - name: source
+          in: query
+          schema: { type: string, enum: [geth_live, geth_replay] }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 1000, default: 100 }
+        - name: cursor
+          in: query
+          schema: { type: string, minLength: 1, maxLength: 768 }
+      responses:
+        "200":
+          description: Matching frames and per-source coverage when a height or tx_hash was supplied.
+          content:
+            application/json:
+              schema: { $ref: "schemas/evmLiveCallsPage.yaml" }
+        "400": { $ref: "#/components/responses/Error400" }
+        "401": { $ref: "#/components/responses/Error401" }
+        "409":
+          description: A stale_cursor requires restarting the query from the first page.
+          content:
+            application/json:
+              schema: { $ref: "schemas/evmError.yaml" }
+        "429": { $ref: "#/components/responses/Error429" }
+        default: { $ref: "#/components/responses/Failure" }
+
   /contracts/observations/{address}:
     get:
       tags: [contracts]

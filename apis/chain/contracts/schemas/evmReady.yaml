@@ -14,20 +14,31 @@ properties:
     minimum: 0
     description: >
       Blocks behind the confirmed tip for contiguous receipt coverage in
-      selective mode or contiguous trace coverage in full mode. The count
+      selective or receipt-only mode, or contiguous trace coverage in full mode. The count
       starts at the configured first block if no such coverage exists.
   alerts:
     type: array
     items: { type: string }
     description: Readiness alerts may include selected_trace_pending and selected_trace_failed.
   chain_id: { $ref: evmChainId.yaml }
+  profile:
+    type: string
+    description: Active execution profile. The receipts-v1 profile skips RPC trace probes.
   capabilities:
     type: object
     additionalProperties: true
+    properties:
+      analysis:
+        type: boolean
+        description: Verified RPC execution analysis is available. False under receipts-v1.
+      live_calls:
+        type: boolean
+        description: The operator-reported Geth call index is available independently of RPC tracing.
   project: { type: string }
   probes:
     type: object
     nullable: true
+    description: RPC trace probes are null under receipts-v1.
     properties:
       historical_call: { type: boolean }
       trace_call: { type: boolean }

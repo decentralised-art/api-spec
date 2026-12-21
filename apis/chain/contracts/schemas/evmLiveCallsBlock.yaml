@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmLiveCallsBlock
+type: object
+required: [height, hash, source, tx_count, covered_transactions, block_complete, calls]
+description: >
+  Coverage for one block and one operator-reported source. Counts include
+  all stored frames from that source in this block, regardless of page filters.
+properties:
+  height: { $ref: evmBlockNumber.yaml }
+  hash: { $ref: evmHash.yaml }
+  source: { type: string, enum: [geth_live, geth_replay] }
+  tx_count:
+    type: integer
+    minimum: 0
+    description: Number of transactions in the indexed block.
+  covered_transactions:
+    type: integer
+    minimum: 0
+    maximum: 32768
+    description: Number of consecutive transactions reported from index zero.
+  block_complete:
+    type: boolean
+    description: >
+      Every transaction has a report for this source. Receipt checks cannot
+      establish that the submitted internal calls are correct or exhaustive.
+  calls:
+    type: integer
+    minimum: 0
+    description: Total stored frames including roots and reverted calls.
