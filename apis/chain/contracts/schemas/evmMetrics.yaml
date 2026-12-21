@@ -5,6 +5,10 @@ type: object
 properties:
   events: { $ref: evmEventState.yaml }
   queue: { $ref: evmQueue.yaml }
+  trace_queue:
+    allOf:
+      - $ref: evmTraceSelection.yaml
+    description: Present in selective mode. Stored queue counts may extend beyond the current RPC tip.
   jobs:
     type: object
     additionalProperties: true

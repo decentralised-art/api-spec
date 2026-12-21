@@ -50,7 +50,20 @@ properties:
     items: { $ref: evmAccess.yaml }
   stale: { type: boolean }
   source_state: { type: string }
-  trace_available: { type: boolean }
+  trace_available:
+    type: boolean
+    description: Verified execution evidence is available even if this response requested only the receipt.
+  trace_state:
+    type: string
+    enum: [unknown, unselected, pending, failed, verified]
+    description: >
+      Present in selective mode. A block-level gap yields unknown. With
+      receipt_only=false, unselected transactions return HTTP 409 with
+      trace_not_selected and other unverified states return HTTP 409 with trace_pending.
+  trace_error:
+    type: string
+    nullable: true
+    description: Diagnostic from the latest failed trace attempt, or null. Present for selected transactions.
   receipt_only: { type: boolean }
 oneOf:
   - properties:
