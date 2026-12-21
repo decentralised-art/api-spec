@@ -4,6 +4,11 @@ title: EvmReady
 type: object
 required: [ready, chain_id, capabilities]
 properties:
+  on_demand:
+    type: boolean
+    description: >
+      Automatic history and event polling is disabled. Readiness in this
+      mode does not imply live coverage or a complete execution history.
   events: { $ref: evmEventState.yaml }
   ready:
     type: boolean
@@ -31,6 +36,12 @@ properties:
       analysis:
         type: boolean
         description: Verified RPC execution analysis is available. False under receipts-v1.
+      demand:
+        type: boolean
+        description: >
+          The service has a writable store and RPC budget for POST /demand.
+          Support for the selected trace method and remaining quota are
+          checked when the request runs.
       live_calls:
         type: boolean
         description: The operator-reported Geth call index is available independently of RPC tracing.

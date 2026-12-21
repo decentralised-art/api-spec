@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmDemandRequest
+type: object
+additionalProperties: false
+required: [chain_id]
+description: >
+  Pick one confirmed height or an inclusive from_block and to_block range
+  of up to 2048 blocks with an address. At most 64 blocks in a range may
+  yield matches. For additional pages use GET with the same scope and
+  the returned cursor.
+properties:
+  chain_id: { $ref: evmChainId.yaml }
+  height: { $ref: evmBlockNumber.yaml }
+  from_block: { $ref: evmBlockNumber.yaml }
+  to_block: { $ref: evmBlockNumber.yaml }
+  address: { $ref: evmAddress.yaml }
+  direction:
+    type: string
+    enum: [in, out]
+    description: Defaults to in for the recipient. Use out for the sender.
+  method:
+    type: string
+    enum: [trace_block, trace_filter]
+    description: >
+      trace_block requires exactly one height, including equal interval
+      bounds. trace_filter requires an address. If omitted, the server
+      uses the newest matching cached report. When fetching it uses trace_filter
+      with an address and trace_block otherwise.
+  limit:
+    type: integer
+    minimum: 1
+    maximum: 500
+    default: 100
+    description: API page size. Provider fetches cover the requested scope independently.
+  tx_hash:
+    allOf:
+      - $ref: evmHash.yaml
+    description: Filter the local result set by transaction hash.
+  refresh:
+    type: boolean
+    default: false
+    description: Fetch new traces even when a cached result matches the checked anchor.
+oneOf:
+  - required: [height]
+    not:
+      anyOf:
+        - required: [from_block]
+        - required: [to_block]
+  - required: [from_block, to_block, address]
+    not: { required: [height] }
+allOf:
+  - anyOf:
+      - required: [address]
+      - not: { required: [direction] }
+  - anyOf:
+      - not: { required: [method] }
+      - required: [method, address]
+        properties:
+          method: { type: string, enum: [trace_filter] }
+      - required: [method]
+        properties:
+          method: { type: string, enum: [trace_block] }
+example:
+  chain_id: 1
+  from_block: 22000000
+  to_block: 22000015
+  address: "0x1111111111111111111111111111111111111111"
+  method: trace_filter
+  direction: in
+  limit: 50

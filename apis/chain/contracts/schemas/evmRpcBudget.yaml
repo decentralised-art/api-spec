@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmRpcBudget
+type: object
+nullable: true
+description: >
+  Project-wide RPC allowance in configured compute units (CU). Null when
+  metering is disabled. UTC calendar-day and calendar-month usage survives
+  restarts. The service reserves units before dispatch, including retries
+  and failed calls. Cache hits and callers sharing one in-flight request
+  incur no extra units. Charges use local prices and may differ from invoices.
+required: [day, month, daily_cu, monthly_cu, default_cu, used_day_cu, used_month_cu, rejected_day, rejected_month, methods]
+properties:
+  day: { type: string, format: date }
+  month: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' }
+  daily_cu: { type: integer, minimum: 1, maximum: 9007199254740991 }
+  monthly_cu: { type: integer, minimum: 1, maximum: 9007199254740991 }
+  default_cu:
+    type: integer
+    minimum: 1
+    maximum: 9007199254740991
+    description: Fallback unit price for a method without an explicit rate.
+  used_day_cu: { type: integer, minimum: 0 }
+  used_month_cu: { type: integer, minimum: 0 }
+  rejected_day: { type: integer, minimum: 0, description: Attempts blocked before dispatch today. }
+  rejected_month: { type: integer, minimum: 0, description: Attempts blocked before dispatch this month. }
+  methods:
+    type: object
+    description: Configured and observed RPC methods keyed by method name. Price changes apply to future attempts.
+    additionalProperties:
+      type: object
+      required: [cost_cu, calls_day, calls_month, used_day_cu, used_month_cu]
+      properties:
+        cost_cu: { type: integer, minimum: 0, maximum: 9007199254740991 }
+        calls_day: { type: integer, minimum: 0 }
+        calls_month: { type: integer, minimum: 0 }
+        used_day_cu: { type: integer, minimum: 0 }
+        used_month_cu: { type: integer, minimum: 0 }
+example:
+  day: "2026-12-21"
+  month: "2026-12"
+  daily_cu: 10000
+  monthly_cu: 200000
+  default_cu: 100
+  used_day_cu: 80
+  used_month_cu: 220
+  rejected_day: 0
+  rejected_month: 0
+  methods:
+    trace_block: { cost_cu: 20, calls_day: 2, calls_month: 5, used_day_cu: 40, used_month_cu: 100 }
+    trace_filter: { cost_cu: 40, calls_day: 1, calls_month: 3, used_day_cu: 40, used_month_cu: 120 }

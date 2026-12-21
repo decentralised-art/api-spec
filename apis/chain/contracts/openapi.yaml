@@ -13,6 +13,11 @@ info:
     Inspect candidate addresses in code, simulate traced calls, or query
     indexed executions on a configured tracing profile. Check readiness first.
 
+    Use POST /contracts/demand to build a bounded trace index for a block
+    or address and GET /contracts/demand to read it locally. Provider reports
+    are distinct from the verified execution index and Geth live reports.
+    An on-demand deployment can refresh registered watch rules explicitly.
+
     Every route requires a separate service key, including health checks.
     Use a trusted backend client. Keep signing keys in the wallet. Send
     POST bodies as JSON objects up to 2 MiB. The server chooses its RPC
@@ -73,7 +78,9 @@ components:
         application/json:
           schema: { $ref: "schemas/evmError.yaml" }
     Error429:
-      description: Request limit exceeded.
+      description: >
+        Request quota exceeded or the next RPC attempt would exceed the
+        configured daily or monthly allowance (rpc_budget_exceeded).
       content:
         application/json:
           schema: { $ref: "schemas/evmError.yaml" }
@@ -449,6 +456,43 @@ paths:
         default:
           $ref: "#/components/responses/Failure"
 
+  /contracts/watch-refresh:
+    post:
+      tags: [contracts]
+      operationId: POST_contractRefreshWatch
+      summary: Synchronize registered watch rules for one address
+      description: >
+        Requires follow or admin access and an RPC budget. Read the confirmed tip and advance
+        existing watch rules for this address. Establish the rules first with
+        POST /contracts/follow. Check individual role progress and failures
+        in the returned status. This operation can consume RPC units.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [chain_id, address]
+              properties:
+                chain_id: { $ref: "schemas/evmChainId.yaml" }
+                address: { $ref: "schemas/evmAddress.yaml" }
+              example:
+                chain_id: 1
+                address: "0x1111111111111111111111111111111111111111"
+      responses:
+        "200":
+          description: Watcher status for the selected address.
+          content:
+            application/json:
+              schema: { $ref: "schemas/evmWatch.yaml" }
+        "400": { $ref: "#/components/responses/Error400" }
+        "401": { $ref: "#/components/responses/Error401" }
+        "403": { $ref: "#/components/responses/Failure" }
+        "429": { $ref: "#/components/responses/Error429" }
+        "503": { $ref: "#/components/responses/Failure" }
+        default: { $ref: "#/components/responses/Failure" }
+
   /contracts/watch:
     post:
       tags: [contracts]
@@ -676,6 +720,137 @@ paths:
         default:
           $ref: "#/components/responses/Failure"
 
+  /contracts/demand:
+    post:
+      tags: [contracts]
+      operationId: POST_contractDemand
+      summary: Check or populate a bounded index of provider traces
+      description: >
+        Requires follow or admin access, writable storage and a configured
+        RPC budget. Select one confirmed block with trace_block or query
+        traces by sender or recipient with trace_filter. The server checks
+        the chain anchor even on a cache hit. Set refresh to fetch the
+        traces again. The first page may include a cursor for GET. A page
+        limit bounds the response, not the number of RPC calls or units
+        required to populate the index. Check GET /contracts/metrics for
+        current usage. Provider reports cannot establish complete coverage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "schemas/evmDemandRequest.yaml" }
+      responses:
+        "200":
+          description: First page of provider reports for the checked scope.
+          content:
+            application/json:
+              schema: { $ref: "schemas/evmDemandPage.yaml" }
+        "400": { $ref: "#/components/responses/Error400" }
+        "401": { $ref: "#/components/responses/Error401" }
+        "403": { $ref: "#/components/responses/Failure" }
+        "409":
+          description: The requested block or chain anchor could not be confirmed.
+          content:
+            application/json:
+              schema: { $ref: "schemas/evmError.yaml" }
+        "413":
+          description: >
+            The trace exceeds service limits (trace_limit). Narrow the
+            scope, including when more than 64 blocks yield matches.
+          content:
+            application/json:
+              schema: { $ref: "schemas/evmError.yaml" }
+        "422": { $ref: "#/components/responses/Error422" }
+        "429": { $ref: "#/components/responses/Error429" }
+        "502":
+          description: Malformed or inconsistent trace data (trace_invalid) or an upstream failure.
+          content:
+            application/json:
+              schema: { $ref: "schemas/evmError.yaml" }
+        "503":
+          description: >
+            The RPC budget is missing (budget_required), the provider does
+            not support the method (trace_unavailable), the chain readers
+            disagree or the service is unavailable.
+          content:
+            application/json:
+              schema: { $ref: "schemas/evmError.yaml" }
+        default: { $ref: "#/components/responses/Failure" }
+    get:
+      tags: [contracts]
+      operationId: GET_contractDemand
+      summary: Page through cached provider traces without RPC
+      description: >
+        Requires read access. Select the same method and scope as the POST.
+        Supply height or both from_block and to_block with an address.
+        An interval can span at most 2048 blocks including both endpoints.
+        GET never contacts RPC and always returns checked=false on success.
+        Cached results may be stale. Use POST to check the chain anchor.
+      parameters:
+        - name: chain_id
+          in: query
+          required: true
+          schema: { $ref: "schemas/evmChainId.yaml" }
+        - name: height
+          in: query
+          description: Single block height. Omit the interval bounds.
+          schema: { $ref: "schemas/evmBlockNumber.yaml" }
+        - name: from_block
+          in: query
+          description: Inclusive first height, paired with to_block and address.
+          schema: { $ref: "schemas/evmBlockNumber.yaml" }
+        - name: to_block
+          in: query
+          description: Inclusive last height, paired with from_block and address.
+          schema: { $ref: "schemas/evmBlockNumber.yaml" }
+        - name: address
+          in: query
+          description: Required for trace_filter.
+          schema: { $ref: "schemas/evmAddress.yaml" }
+        - name: direction
+          in: query
+          description: Requires address. Defaults to in for the recipient. Use out for the sender.
+          schema: { type: string, enum: [in, out] }
+        - name: method
+          in: query
+          description: >
+            Restrict the cached source. trace_block requires a single
+            height. trace_filter requires an address. Omit to select
+            the newest matching cached report.
+          schema: { type: string, enum: [trace_block, trace_filter] }
+        - name: tx_hash
+          in: query
+          description: Local transaction filter.
+          schema: { $ref: "schemas/evmHash.yaml" }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 500, default: 100 }
+        - name: cursor
+          in: query
+          description: Opaque next_cursor from a previous page. Keep the same query filters.
+          schema: { type: string, minLength: 1, maxLength: 512 }
+      responses:
+        "200":
+          description: Matching cached frames with no new chain check.
+          content:
+            application/json:
+              schema: { $ref: "schemas/evmDemandPage.yaml" }
+        "400": { $ref: "#/components/responses/Error400" }
+        "401": { $ref: "#/components/responses/Error401" }
+        "403": { $ref: "#/components/responses/Failure" }
+        "404":
+          description: The requested scope has no cached result (not_indexed).
+          content:
+            application/json:
+              schema: { $ref: "schemas/evmError.yaml" }
+        "409":
+          description: A stale_cursor requires restarting pagination.
+          content:
+            application/json:
+              schema: { $ref: "schemas/evmError.yaml" }
+        "429": { $ref: "#/components/responses/Error429" }
+        default: { $ref: "#/components/responses/Failure" }
+
   /contracts/live-calls:
     post:
       tags: [contracts]
@@ -885,6 +1060,9 @@ paths:
       tags: [contracts]
       operationId: GET_contractReady
       summary: Check RPC readiness and feature availability
+      description: >
+        Readiness performs RPC checks and may consume budget. On-demand mode
+        evaluates the active service without requiring continuous history coverage.
       responses:
         "200":
           description: Check RPC readiness and feature availability.
@@ -905,6 +1083,9 @@ paths:
       tags: [contracts]
       operationId: GET_contractMetrics
       summary: Read operational counters and progress
+      description: >
+        Requires admin access. Includes durable RPC costs when budgeting is
+        configured and the current size of the on-demand trace cache.
       responses:
         "200":
           description: Read operational counters and progress.
