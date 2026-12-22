@@ -8,6 +8,7 @@ description: >
   Overlapping reports for the same trace path are returned once. Traversal follows
   reported addresses. It cannot establish authorship or causality between transactions.
 properties:
+  quality: { $ref: evmDemandQuality.yaml }
   chain_id: { $ref: evmChainId.yaml }
   address: { $ref: evmAddress.yaml }
   scope: { type: string, enum: [demand] }

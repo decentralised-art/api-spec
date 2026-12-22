@@ -508,6 +508,10 @@ paths:
         An expired cursor or conflicting evidence returns 409. Narrow the
         range on 413. Empty results cannot establish absence of activity.
       parameters:
+        - name: quality
+          in: query
+          description: Include coverage, static links, source declarations and proxy snapshots with scope=demand.
+          schema: { type: boolean, default: false }
         - name: scope
           in: query
           description: Omit for the original index. Select demand for the offline trace graph.
@@ -1087,6 +1091,11 @@ paths:
 
         With two providers and positive confirmations a one-block tip skew
         is allowed only with matching hashes at the common confirmed height.
+        Opt in with verify_traces for a second trace report. Disagreement
+        (409 trace_disagreement) and an absent reference (503 trace_reference_unavailable)
+        fail the job. A proxy_address requests a historical observation at the end block.
+        Both features use the same job budget. Read results at dependencies with
+        scope=demand and quality=true. No offline GET dispatches provider calls.
         A timeout or unavailable node may cause one full read retry. A provider
         conflict or RPC rate limit ends the read without a partial page.
       requestBody:

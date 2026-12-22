@@ -10,6 +10,14 @@ description: >
   yield matches. For additional pages use GET with the same scope and
   the returned cursor.
 properties:
+  verify_traces:
+    type: boolean
+    default: false
+    description: Require matching normalized traces from the configured primary and reference. No single-source fallback.
+  proxy_address:
+    allOf:
+      - $ref: evmAddress.yaml
+    description: Sample this address at height or to_block. Include this and verify_traces unchanged on idempotent retry.
   chain_id: { $ref: evmChainId.yaml }
   idempotency_key:
     type: string

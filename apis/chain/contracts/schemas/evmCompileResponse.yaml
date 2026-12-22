@@ -17,6 +17,10 @@ properties:
   compiler:
     type: string
     description: Version of the Solidity compiler used.
+  source_licenses:
+    type: object
+    description: SPDX declarations reported in Solidity compiler metadata, keyed by source unit. Missing entries remain unknown.
+    additionalProperties: { type: string }
   source_hashes:
     type: object
     description: Keccak-256 hashes keyed by source unit name.

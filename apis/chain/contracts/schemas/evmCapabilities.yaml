@@ -60,6 +60,8 @@ properties:
     required: [demand, complete]
     properties:
       demand: { type: boolean }
+      quality: { type: boolean }
+      trace_reference_configured: { type: boolean }
       complete: { type: boolean, enum: [false] }
   compile: { type: boolean }
   simulate: { type: boolean }

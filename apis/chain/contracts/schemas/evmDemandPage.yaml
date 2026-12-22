@@ -4,6 +4,7 @@ title: EvmDemandPage
 type: object
 required: [chain_id, from_block, to_block, source, anchor_hash, cache_hit, checked, recorded_at, complete, evidence, items, next_cursor]
 properties:
+  trace_verification: { type: string, enum: [single, dual] }
   chain_id: { $ref: evmChainId.yaml }
   from_block: { $ref: evmBlockNumber.yaml }
   to_block: { $ref: evmBlockNumber.yaml }

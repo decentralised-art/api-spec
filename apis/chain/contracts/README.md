@@ -306,3 +306,21 @@ accepts only this restricted subset. Operator keys remain on the internal listen
   project and key limits for `team_budget_exceeded` (429). Limits renew on UTC boundaries.
   A 403 `team_key_inactive` stops prior work. A 503 `team_unavailable` means the meter
   cannot authorize the operation. Query the stored job before submitting new work.
+
+## Evidence and quality
+
+Submit a normal job with `verify_traces: true` to require two matching reports.
+The configured reference must use an independent upstream. Matching reports
+cannot prove global completeness. A single-source cache entry cannot satisfy
+this option. Keep both new inputs stable when retrying with an idempotency key.
+For an implementation timeline include `proxy_address` with each desired
+confirmed end height. State reads are metered on the primary. A gap does
+not establish that an implementation was unchanged.
+
+Read `dependencies/{address}?chain_id=1&scope=demand&direction=out&from_block=10&to_block=13&quality=true`.
+Use `edges` for executions, `quality.static_edges` for direct configured and
+sampled links, and `quality.proxy_history` for point observations. Merge
+on chain and address, preserving each evidence kind. Trace coverage is
+root-specific. Times are local capture times in Unix seconds. Zero results
+never establish non-use. License strings come from the compiler metadata
+of locally bound artifacts. Null means unknown.

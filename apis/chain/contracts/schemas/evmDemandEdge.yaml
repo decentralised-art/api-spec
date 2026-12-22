@@ -4,6 +4,7 @@ title: EvmDemandEdge
 type: object
 required: [evidence_id, block_number, block_hash, source, recorded_at, trace_depth, parent_evidence_id, tx_index, tx_hash, trace_address, depth, op, from, to, selector, success, reverted]
 properties:
+  trace_verification: { type: string, enum: [single, dual] }
   evidence_id:
     allOf:
       - $ref: evmHash.yaml
