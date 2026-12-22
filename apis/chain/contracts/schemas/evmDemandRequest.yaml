@@ -11,10 +11,35 @@ description: >
   the returned cursor.
 properties:
   chain_id: { $ref: evmChainId.yaml }
+  idempotency_key:
+    type: string
+    minLength: 1
+    maxLength: 128
+    pattern: '^[!-~]{1,128}$'
+    description: >
+      Persist this key before submitting a logical demand job. Use printable
+      ASCII without spaces. Keep the same credential, normalized scope, method,
+      page limit, refresh flag and cost caps when retrying. Changing async is safe.
+  max_rpc_calls:
+    type: integer
+    format: int64
+    minimum: 0
+    maximum: 9007199254740991
+    description: >
+      Optional cumulative cap on authorized primary and reference RPC attempts,
+      including retries and failed calls. Zero prevents dispatch.
+  max_rpc_cu:
+    type: integer
+    format: int64
+    minimum: 0
+    maximum: 9007199254740991
+    description: >
+      Optional cumulative cap in configured RPC cost units. Shared quotas apply
+      independently. The server checks both caps before authorizing each attempt.
   async:
     type: boolean
     description: >
-      True returns a job ID on acceptance. False waits for the checked page or error.
+      For new jobs, true returns a job ID on acceptance. False waits for the checked page or error.
       If omitted, the server waits up to 20 seconds before returning a 202 with a job ID.
   height: { $ref: evmBlockNumber.yaml }
   from_block: { $ref: evmBlockNumber.yaml }
@@ -68,6 +93,10 @@ allOf:
           method: { type: string, enum: [trace_block] }
 example:
   chain_id: 1
+  idempotency_key: trace-22000000-01
+  max_rpc_calls: 24
+  max_rpc_cu: 2000
+  async: true
   from_block: 22000000
   to_block: 22000015
   address: "0x1111111111111111111111111111111111111111"

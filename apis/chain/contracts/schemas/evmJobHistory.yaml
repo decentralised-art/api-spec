@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmJobHistory
+type: object
+required: [items, next_before]
+properties:
+  items:
+    type: array
+    maxItems: 100
+    description: Jobs belonging to the caller, newest sequence first.
+    items: { $ref: evmJobSummary.yaml }
+  next_before:
+    type: integer
+    format: int64
+    minimum: 1
+    nullable: true
+    description: Pass as before for the next page. Null means this is the last page.
+example:
+  items: []
+  next_before: null

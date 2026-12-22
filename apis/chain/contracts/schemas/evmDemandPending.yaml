@@ -4,10 +4,7 @@ title: EvmDemandPending
 type: object
 required: [job_id, state, retry_after_seconds]
 properties:
-  job_id:
-    type: string
-    minLength: 1
-    description: Opaque handle for this process and the submitting credential.
+  job_id: { $ref: evmJobId.yaml }
   state: { type: string, enum: [queued, running] }
   retry_after_seconds:
     type: integer

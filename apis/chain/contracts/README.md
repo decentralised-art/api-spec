@@ -194,13 +194,20 @@ Block bounds are inclusive. `strict=true` returns 409 on incomplete coverage of 
 
 `direction=out` selects the initiating context and `in` selects the target. Use `kind=call` for call frames, `access` for state accesses or `all` for both. The empty path denotes a root and a child extends its parent's path. Delegation can run code at `to` using storage at `context`. An attempted call may have no code steps. A successful child may still be rolled back by an ancestor. Inspect `entered`, `success` and `reverted`. The index cannot see off-chain reads by other clients or guarantee future call targets.
 
-## On-demand traces
+## Reliable demand jobs in 0.5.0
 
-Use a key with `follow` or `admin` on an instance configured for trace requests. A plain `POST /demand` waits up to 20 seconds for a checked page or an error, then returns a job ID with HTTP 202. Send `"async": false` to wait until completion. Add `"async": true` to obtain a short-lived job ID instead. The following example uses the helper above, the instance’s chain ID and a confirmed block height.
+Check `GET /capabilities` with the service key that will submit the work. The response describes its scopes, limits and configured cost units. Check `GET /ready` separately for provider availability. The optional `X-DCN-Project` header must match the configured project.
+
+For one confirmed block, use the helper above, `chain_id` and a confirmed `height`. Save a unique key and the whole request durably **before the first POST**. The fixed key and caps below illustrate one local run. A key with `follow` or `admin` is required. The server counts primary and reference attempts together, including retries, failed calls and anchor checks on cache hits. Keep both caps within your budget.
 
 ```js
-const scope = { chain_id, height, method: "trace_block" }
-let page = await request("/demand", { ...scope, async: true })
+const capabilities = await request("/capabilities")
+if (!capabilities.demand.submit) throw Error("Demand submission unavailable")
+const job = {
+  chain_id, height, method: "trace_block", async: true,
+  idempotency_key: "local-trace-run-001", max_rpc_calls: 12, max_rpc_cu: 1000
+}
+let page = await request("/demand", job)
 while (page.job_id) {
   await new Promise(resolve => setTimeout(resolve, page.retry_after_seconds * 1000))
   page = await request("/demand?job_id=" + encodeURIComponent(page.job_id))
@@ -208,13 +215,37 @@ while (page.job_id) {
 console.log(page.checked, page.anchor_hash, page.items)
 ```
 
-Poll the same process with the submitting key. Supply only `job_id`. A 202 includes `Retry-After` in seconds. A completed job returns the original page or error. Results expire after at most five minutes and may be evicted sooner. A 404 `job_not_found` can also mean another key owns the job. A failed job keeps its error, so further polling cannot restart it.
+New jobs return 202 immediately with `async: true`. Omit `async` to wait up to 20 seconds, or use `false` to wait until completion. A 202 includes `Retry-After` in seconds. On a lost response, repeat the saved POST with the same credential and key during retention. A replay returns the active job, original result or terminal error without issuing more RPC calls. Changing `async` is safe. Changing the normalized query or either cap returns 409 `idempotency_conflict`. Different keys create separate jobs. Without a key, identical active requests can share work, and later submissions can run again.
 
-To fetch subsequent pages use a key with `read` and `GET /demand` with the original scope, including `chain_id`, and the returned cursor. This reads the local cache with `checked=false`. Provider-reported traces always have `complete=false`.
+Log `response.headers.get("X-Request-Id")` and `response.headers.get("X-DCN-Job-Id")` in the HTTP helper before handling errors. The service generates a fresh request ID for each attempt. A recognized demand job keeps its ID. To investigate a lost reply, look up an accepted submit, join, replay or cancel request ID, or list the submitting credential’s recent jobs. Poll requests create no receipts.
+
+```js
+const recent = await request("/jobs?limit=10")
+if (recent.next_before !== null) {
+  console.log(await request("/jobs?limit=10&before=" + recent.next_before))
+}
+async function inspectJob(requestId) {
+  const match = await request("/jobs?request_id=" + encodeURIComponent(requestId))
+  return request("/jobs?job_id=" + encodeURIComponent(match.job_id))
+}
+async function cancelJob(jobId) {
+  return request("/cancel", { job_id: jobId })
+}
+```
+
+`GET /jobs` returns HTTP 200 for a known job, even if its `http_status` records a failure. The detail shows up to 100 recent receipts. The journal holds 50,000 jobs and the latest 100,000 receipts across credentials. The original submit ID remains searchable until expiry. Jobs and key bindings expire 24 hours after completion. Successful first pages share 64 MiB. If the oldest page was evicted, polling or replay returns 409 `job_result_evicted` and the summary remains available. A 404 `job_not_found` can indicate expiry, an unknown ID or a different credential.
+
+Each job debit is recorded before dispatch. A crash may therefore leave a debit for an attempt the provider never received. Treat the counters as conservative consumption estimates. On restart, only jobs with no recorded debit, a matching owner and no recovery hold can resume. Admission and budget checks apply again. Check `rpc_calls`, `reference_calls`, `rpc_cu` and `code` before deciding whether to start a new job after 409 `job_interrupted` or 429 `job_budget_exceeded`. A new key authorizes fresh work.
+
+Cancellation stops further debits for everyone sharing the job. A previously authorized call may finish. Prior debits and writes remain. Repeating cancellation preserves the terminal state. Polling a cancelled job returns 409 `job_cancelled`.
+
+For additional pages, use `read` and `GET /demand` with the original scope, `chain_id` and the returned cursor. This reads the local cache with `checked=false`. Provider-reported traces always have `complete=false`.
 
 ## Monitoring
 
-The `monitor` scope grants access to `GET /health`, `GET /ready` and `GET /metrics`. Use health for frequent local checks. An event-only follower checks the event index independently of execution-history coverage. On-demand probes validate a known block with both methods. A temporary provider limit exposes `retry_after_seconds` when available. Resolve `rpc_access_denied` and `rpc_quota_exceeded` before retrying. Readiness consumes RPC allowances and may return HTTP 200 with `ready=false`. Inspect `reason`, `alerts` and, in on-demand mode, `trace_methods`. Metrics reads local state, including `queue.demand`, the last trace timestamps and the indexed block age when events are enabled.
+The `monitor` scope grants access to `GET /health`, `GET /ready`, `GET /metrics` and `GET /capabilities`. Use health for frequent local checks. An event-only follower checks the event index independently of execution-history coverage. On-demand probes validate a known block with both methods. A temporary provider limit exposes `retry_after_seconds` when available. Resolve `rpc_access_denied` and `rpc_quota_exceeded` before retrying. Readiness consumes RPC allowances and may return HTTP 200 with `ready=false`. Inspect `reason`, `alerts` and, in on-demand mode, `trace_methods`. Metrics reads local state, including `queue.demand`, the last trace timestamps and the indexed block age when events are enabled.
+
+Check `queue.demand.durable` for journal support and `queue.demand.store_healthy` for persistence failures. When the journal needs recovery, readiness returns 503 `job_store_unavailable`. Inspect `queue.cache_reads` for cached requests rejected at capacity or after waiting too long.
 
 When split budgets are configured, inspect each entry in `rpc_budget.providers` separately. The account totals include usage from other projects sharing the same ledger. The client list covers this project. Active reservations consume available headroom. Check the provider and client limits before resubmitting work after a quota refusal.
 

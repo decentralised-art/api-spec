@@ -3,7 +3,7 @@ openapi: 3.0.3
 
 info:
   title: decentralised.art EVM Contracts API
-  version: 0.4.0
+  version: 0.5.0
   description: |
     Optional service for ordinary EVM contracts on one configured network.
     Compile a closed set of Solidity sources or provide bytecode and a JSON
@@ -17,6 +17,11 @@ info:
     or address and GET /contracts/demand to read it locally. Provider reports
     are distinct from the verified execution index and Geth live reports.
     An on-demand deployment can refresh registered watch rules explicitly.
+
+    Inspect GET /contracts/capabilities before submitting jobs. Save the
+    X-Request-Id of each response and X-DCN-Job-Id when present. A durable
+    job can outlive a service restart. Retrieve its history with GET /contracts/jobs
+    or cancel outstanding work with POST /contracts/cancel.
 
     Every route requires a separate service key, including health checks.
     Use a trusted backend client. Keep signing keys in the wallet. Send
@@ -46,15 +51,28 @@ components:
       name: X-DCN-Contracts-Key
       description: >
         Server access key configured separately from PT authentication.
-        The monitor scope grants GET health, ready and metrics only. Monitoring
+        The monitor scope grants GET health, ready, metrics and capabilities. Monitoring
         access via monitor or admin has independent request windows of 60 health
         calls and 60 combined ready and metrics calls per 60 seconds. Readiness
         RPC calls still consume configured RPC allowances.
   headers:
+    RequestId:
+      description: Server-generated ID for this request. A replay receives a fresh ID.
+      schema: { $ref: "schemas/evmRequestId.yaml" }
+    JobId:
+      description: >
+        Stable ID on demand responses for a recognized job, including replays
+        and retained errors. Absent for cache-only reads and pre-admission errors.
+      schema: { $ref: "schemas/evmJobId.yaml" }
     RetryAfter:
       description: Seconds to wait before polling or retrying. Present when the body includes retry_after_seconds.
       schema: { type: integer, minimum: 1 }
   parameters:
+    Project:
+      name: X-DCN-Project
+      in: header
+      description: Optional project assertion. A different project returns 403 project_mismatch.
+      schema: { type: string, minLength: 1 }
     Address:
       name: address
       in: path
@@ -64,43 +82,85 @@ components:
     DemandPending:
       description: Job accepted or still running. Poll GET /contracts/demand with only job_id using the same key.
       headers:
+        X-Request-Id: { $ref: "#/components/headers/RequestId" }
+        X-DCN-Job-Id: { $ref: "#/components/headers/JobId" }
         Retry-After: { $ref: "#/components/headers/RetryAfter" }
       content:
         application/json:
           schema: { $ref: "schemas/evmDemandPending.yaml" }
     Error400:
       description: Invalid request.
+      headers:
+        X-Request-Id: { $ref: "#/components/headers/RequestId" }
       content:
         application/json:
           schema: { $ref: "schemas/evmError.yaml" }
     Error401:
       description: Missing or invalid service key.
+      headers:
+        X-Request-Id: { $ref: "#/components/headers/RequestId" }
+      content:
+        application/json:
+          schema: { $ref: "schemas/evmError.yaml" }
+    Error403:
+      description: Insufficient scope (forbidden) or wrong project (project_mismatch).
+      headers:
+        X-Request-Id: { $ref: "#/components/headers/RequestId" }
+      content:
+        application/json:
+          schema: { $ref: "schemas/evmError.yaml" }
+    JobNotFound:
+      description: Unknown, expired or inaccessible job or request receipt (job_not_found).
+      headers:
+        X-Request-Id: { $ref: "#/components/headers/RequestId" }
+      content:
+        application/json:
+          schema: { $ref: "schemas/evmError.yaml" }
+    JobsUnavailable:
+      description: >
+        Durable journal unavailable (jobs_unavailable), persistence failure
+        (job_store_unavailable) or a write attempted on a recovery snapshot
+        (recovery_read_only).
+      headers:
+        X-Request-Id: { $ref: "#/components/headers/RequestId" }
       content:
         application/json:
           schema: { $ref: "schemas/evmError.yaml" }
     Error404:
       description: Requested resource was not found.
+      headers:
+        X-Request-Id: { $ref: "#/components/headers/RequestId" }
       content:
         application/json:
           schema: { $ref: "schemas/evmError.yaml" }
     Error409:
       description: The request conflicts with the prepared or recorded transaction.
+      headers:
+        X-Request-Id: { $ref: "#/components/headers/RequestId" }
       content:
         application/json:
           schema: { $ref: "schemas/evmError.yaml" }
     Error422:
       description: Invalid input or an RPC rejection (rpc_invalid_request or rpc_rejected).
+      headers:
+        X-Request-Id: { $ref: "#/components/headers/RequestId" }
+        X-DCN-Job-Id: { $ref: "#/components/headers/JobId" }
       content:
         application/json:
           schema: { $ref: "schemas/evmError.yaml" }
     Error429:
       description: >
         Request quota or concurrency exceeded (busy, ready_busy, demand_queue_full),
-        provider throttled (rpc_rate_limited), provider quota exhausted
+        cached read capacity or deadline exceeded (cache_queue_full,
+        cache_queue_expired), provider throttled (rpc_rate_limited), provider quota exhausted
         (rpc_quota_exceeded), or a local project, provider or client allowance
-        would be exceeded (rpc_budget_exceeded).
+        would be exceeded (rpc_budget_exceeded). A per-job cap refusal
+        (job_budget_exceeded) ends the job. Replaying a terminal error with
+        the same key cannot increase its limits.
         A quota refusal can omit Retry-After. Check usage before resubmitting.
       headers:
+        X-Request-Id: { $ref: "#/components/headers/RequestId" }
+        X-DCN-Job-Id: { $ref: "#/components/headers/JobId" }
         Retry-After: { $ref: "#/components/headers/RetryAfter" }
       content:
         application/json:
@@ -108,6 +168,8 @@ components:
     RpcTimeout:
       description: RPC request timed out (rpc_timeout). The response includes a retry delay in seconds.
       headers:
+        X-Request-Id: { $ref: "#/components/headers/RequestId" }
+        X-DCN-Job-Id: { $ref: "#/components/headers/JobId" }
         Retry-After: { $ref: "#/components/headers/RetryAfter" }
       content:
         application/json:
@@ -120,6 +182,8 @@ components:
         internal failures (500), upstream errors (502), unavailable services
         (503) and timeouts (504).
       headers:
+        X-Request-Id: { $ref: "#/components/headers/RequestId" }
+        X-DCN-Job-Id: { $ref: "#/components/headers/JobId" }
         Retry-After: { $ref: "#/components/headers/RetryAfter" }
       content:
         application/json:
@@ -127,6 +191,8 @@ components:
 
 paths:
   /contracts/compile:
+    parameters:
+      - $ref: "#/components/parameters/Project"
     post:
       tags: [contracts]
       operationId: POST_contractCompile
@@ -142,6 +208,8 @@ paths:
       responses:
         "200":
           description: Compiled ABI, bytecode, source hashes and diagnostics.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmCompileResponse.yaml" }
@@ -157,6 +225,8 @@ paths:
           $ref: "#/components/responses/Failure"
 
   /contracts/prepare:
+    parameters:
+      - $ref: "#/components/parameters/Project"
     post:
       tags: [contracts]
       operationId: POST_contractPrepare
@@ -176,6 +246,8 @@ paths:
       responses:
         "200":
           description: Unsigned transaction, maximum cost and expiry time.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmPrepareResponse.yaml" }
@@ -195,6 +267,8 @@ paths:
           $ref: "#/components/responses/Failure"
 
   /contracts/send:
+    parameters:
+      - $ref: "#/components/parameters/Project"
     post:
       tags: [contracts]
       operationId: POST_contractSend
@@ -216,6 +290,8 @@ paths:
       responses:
         "200":
           description: Submission status and transaction hash.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmSendResponse.yaml" }
@@ -235,6 +311,8 @@ paths:
           $ref: "#/components/responses/Failure"
 
   /contracts/confirm:
+    parameters:
+      - $ref: "#/components/parameters/Project"
     post:
       tags: [contracts]
       operationId: POST_contractConfirm
@@ -252,6 +330,8 @@ paths:
       responses:
         "200":
           description: Transaction state and any independent metadata outcomes.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmConfirmResponse.yaml" }
@@ -271,6 +351,8 @@ paths:
           $ref: "#/components/responses/Failure"
 
   /contracts/call:
+    parameters:
+      - $ref: "#/components/parameters/Project"
     post:
       tags: [contracts]
       operationId: POST_contractCall
@@ -287,6 +369,8 @@ paths:
       responses:
         "200":
           description: ABI-decoded result and block provenance.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmCallResponse.yaml" }
@@ -304,6 +388,8 @@ paths:
           $ref: "#/components/responses/Failure"
 
   /contracts/deployments:
+    parameters:
+      - $ref: "#/components/parameters/Project"
     get:
       tags: [contracts]
       operationId: GET_contractDeployments
@@ -345,6 +431,8 @@ paths:
       responses:
         "200":
           description: Matching deployment summaries and total count.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmDeployments.yaml" }
@@ -358,6 +446,8 @@ paths:
           $ref: "#/components/responses/Failure"
 
   /contracts/deployments/{address}:
+    parameters:
+      - $ref: "#/components/parameters/Project"
     get:
       tags: [contracts]
       operationId: GET_contractDeployment
@@ -374,6 +464,8 @@ paths:
       responses:
         "200":
           description: Deployment, ABI and original declarations.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmDeploymentDetails.yaml" }
@@ -389,6 +481,8 @@ paths:
           $ref: "#/components/responses/Failure"
 
   /contracts/dependencies/{address}:
+    parameters:
+      - $ref: "#/components/parameters/Project"
     get:
       tags: [contracts]
       operationId: GET_contractDependencies
@@ -447,6 +541,8 @@ paths:
       responses:
         "200":
           description: Up to 500 edges. Check truncated and watch status before assuming completeness.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema:
@@ -455,6 +551,8 @@ paths:
                   - $ref: "schemas/evmDemandGraph.yaml"
         "413":
           description: Traversal exceeds the work bound. Narrow the range or depth.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmError.yaml" }
@@ -470,6 +568,8 @@ paths:
           $ref: "#/components/responses/Failure"
 
   /contracts/follow:
+    parameters:
+      - $ref: "#/components/parameters/Project"
     post:
       tags: [contracts]
       operationId: POST_contractFollow
@@ -488,6 +588,8 @@ paths:
       responses:
         "200":
           description: Watcher status for the specified address.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmWatch.yaml" }
@@ -499,6 +601,8 @@ paths:
           $ref: "#/components/responses/Error404"
         "409":
           description: The requested role conflicts with a previous registration.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmError.yaml" }
@@ -510,6 +614,8 @@ paths:
           $ref: "#/components/responses/Failure"
 
   /contracts/watch-refresh:
+    parameters:
+      - $ref: "#/components/parameters/Project"
     post:
       tags: [contracts]
       operationId: POST_contractRefreshWatch
@@ -536,6 +642,8 @@ paths:
       responses:
         "200":
           description: Watcher status for the selected address.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmWatch.yaml" }
@@ -547,6 +655,8 @@ paths:
         default: { $ref: "#/components/responses/Failure" }
 
   /contracts/watch:
+    parameters:
+      - $ref: "#/components/parameters/Project"
     post:
       tags: [contracts]
       operationId: POST_contractUpdateWatch
@@ -559,6 +669,8 @@ paths:
       responses:
         "200":
           description: Disable, reanchor or replace one role using its current hash and version.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmWatch.yaml" }
@@ -590,6 +702,8 @@ paths:
       responses:
         "200":
           description: Dependency watcher status. Address and roles are included when filtered.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmWatch.yaml" }
@@ -603,6 +717,8 @@ paths:
           $ref: "#/components/responses/Failure"
 
   /contracts/health:
+    parameters:
+      - $ref: "#/components/parameters/Project"
     get:
       tags: [contracts]
       operationId: GET_contractHealth
@@ -613,6 +729,8 @@ paths:
       responses:
         "200":
           description: Configured chain ID and available compilers.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmHealth.yaml" }
@@ -626,6 +744,8 @@ paths:
           $ref: "#/components/responses/Failure"
 
   /contracts/discover:
+    parameters:
+      - $ref: "#/components/parameters/Project"
     post:
       tags: [contracts]
       operationId: POST_contractDiscover
@@ -642,6 +762,8 @@ paths:
       responses:
         "200":
           description: Versioned findings, dynamic call sites and unresolved checks.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmDiscovery.yaml" }
@@ -653,6 +775,8 @@ paths:
           $ref: "#/components/responses/Error404"
         "409":
           description: The requested state or index coverage could not be confirmed.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmError.yaml" }
@@ -664,6 +788,8 @@ paths:
           $ref: "#/components/responses/Failure"
 
   /contracts/index:
+    parameters:
+      - $ref: "#/components/parameters/Project"
     post:
       tags: [contracts]
       operationId: POST_contractIndex
@@ -682,6 +808,8 @@ paths:
       responses:
         "200":
           description: Progress after this indexing pass.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmCoverage.yaml" }
@@ -691,6 +819,8 @@ paths:
           $ref: "#/components/responses/Error401"
         "409":
           description: The requested state or index coverage could not be confirmed.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmError.yaml" }
@@ -715,6 +845,8 @@ paths:
       responses:
         "200":
           description: Indexed range, transaction count and failure information.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmCoverage.yaml" }
@@ -724,6 +856,8 @@ paths:
           $ref: "#/components/responses/Error401"
         "409":
           description: The requested state or index coverage could not be confirmed.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmError.yaml" }
@@ -733,6 +867,8 @@ paths:
           $ref: "#/components/responses/Failure"
 
   /contracts/execution:
+    parameters:
+      - $ref: "#/components/parameters/Project"
     get:
       tags: [contracts]
       operationId: GET_contractExecution
@@ -757,6 +893,8 @@ paths:
       responses:
         "200":
           description: Transaction, block, call tree and accesses.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmExecution.yaml" }
@@ -768,6 +906,8 @@ paths:
           $ref: "#/components/responses/Error404"
         "409":
           description: The requested state or index coverage could not be confirmed.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmError.yaml" }
@@ -776,7 +916,127 @@ paths:
         default:
           $ref: "#/components/responses/Failure"
 
+  /contracts/capabilities:
+    parameters:
+      - $ref: "#/components/parameters/Project"
+    get:
+      tags: [contracts]
+      operationId: GET_contractCapabilities
+      summary: Inspect this credential's permissions, limits and RPC rates
+      description: |
+        Available to any service key with a scope. Uses one ordinary project
+        request unit and performs no RPC probes. Flags reflect local permissions
+        and configuration. Use GET /contracts/ready for provider checks.
+        Demand pricing appears when submission is enabled. A method cost
+        override does not imply provider support or available quota.
+      responses:
+        "200":
+          description: Configuration and scopes visible to the requesting credential.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+          content:
+            application/json:
+              schema: { $ref: "schemas/evmCapabilities.yaml" }
+        "400": { $ref: "#/components/responses/Error400" }
+        "401": { $ref: "#/components/responses/Error401" }
+        "403": { $ref: "#/components/responses/Error403" }
+        "429": { $ref: "#/components/responses/Error429" }
+        default: { $ref: "#/components/responses/Failure" }
+
+  /contracts/jobs:
+    parameters:
+      - $ref: "#/components/parameters/Project"
+    get:
+      tags: [contracts]
+      operationId: GET_contractJobs
+      summary: List private demand history or inspect one job
+      description: |
+        Requires follow or admin and a durable journal. List by descending
+        sequence with limit and before, or supply job_id or request_id alone.
+        A detail response is HTTP 200 even when the job failed. Its http_status
+        is the original terminal demand status. Read results via GET /contracts/demand.
+
+        request_id can identify the initial submission or a retained join,
+        replay or cancel receipt. Polls and rejected requests create no receipt.
+        The journal keeps at most 100000 recent receipts across jobs. Each detail
+        exposes up to 100. Initial submission IDs remain searchable for the
+        job's lifetime. History and idempotency keys expire 24 hours after
+        completion. Changing the credential, client, scope binding or database
+        lineage can make earlier jobs inaccessible.
+      parameters:
+        - name: job_id
+          in: query
+          description: Look up a single job. Omit all other query parameters.
+          schema: { $ref: "schemas/evmJobId.yaml" }
+        - name: request_id
+          in: query
+          description: Look up one job by request receipt. Omit all other query parameters.
+          schema: { $ref: "schemas/evmRequestId.yaml" }
+        - name: limit
+          in: query
+          description: Number of entries in a list page. Defaults to 25.
+          schema: { type: integer, minimum: 1, maximum: 100 }
+        - name: before
+          in: query
+          description: Exclusive sequence boundary. Pass the previous page's next_before.
+          schema: { type: integer, format: int64, minimum: 1 }
+      responses:
+        "200":
+          description: A page of summaries or the detail for one job.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "schemas/evmJobHistory.yaml"
+                  - $ref: "schemas/evmJobDetail.yaml"
+        "400": { $ref: "#/components/responses/Error400" }
+        "401": { $ref: "#/components/responses/Error401" }
+        "403": { $ref: "#/components/responses/Error403" }
+        "404": { $ref: "#/components/responses/JobNotFound" }
+        "429": { $ref: "#/components/responses/Error429" }
+        "503": { $ref: "#/components/responses/JobsUnavailable" }
+        default: { $ref: "#/components/responses/Failure" }
+
+  /contracts/cancel:
+    parameters:
+      - $ref: "#/components/parameters/Project"
+    post:
+      tags: [contracts]
+      operationId: POST_contractCancel
+      summary: Cancel remaining work for a demand job
+      description: |
+        Requires follow or admin and the submitting credential. Cancellation
+        applies to everyone sharing the job. It prevents further debits.
+        A previously authorized RPC may finish. Debits and writes already made
+        remain in effect. Repeating cancellation records another receipt and
+        leaves any terminal outcome unchanged. Polling a cancelled job through
+        GET /contracts/demand returns 409 job_cancelled.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "schemas/evmJobCancel.yaml" }
+      responses:
+        "200":
+          description: Current job detail, including the cancellation request receipt.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+          content:
+            application/json:
+              schema: { $ref: "schemas/evmJobDetail.yaml" }
+        "400": { $ref: "#/components/responses/Error400" }
+        "401": { $ref: "#/components/responses/Error401" }
+        "403": { $ref: "#/components/responses/Error403" }
+        "404": { $ref: "#/components/responses/JobNotFound" }
+        "429": { $ref: "#/components/responses/Error429" }
+        "503": { $ref: "#/components/responses/JobsUnavailable" }
+        default: { $ref: "#/components/responses/Failure" }
+
   /contracts/demand:
+    parameters:
+      - $ref: "#/components/parameters/Project"
     post:
       tags: [contracts]
       operationId: POST_contractDemand
@@ -794,10 +1054,27 @@ paths:
         Without async, wait up to 20 seconds for a checked page or error.
         A slow job returns 202 and its ID. Set async to true for an immediate
         job ID or false to wait until completion. Poll with the same credential.
-        Admission reserves any configured per-job allowances. Actual charges
-        depend on the RPC calls made and the job can still exhaust a quota.
-        Identical in-flight requests under the same credential share one job.
         Up to 32 jobs may be outstanding, with up to 8 per quota client.
+
+        Persist an idempotency_key before the first POST. Within a credential,
+        the same key and normalized request replay the existing job without
+        new RPC work. Async may change. Scope, method, page size, refresh and
+        both cost limits must match. Replay returns 202 while active, the
+        retained first page or the original terminal error when finished.
+        Distinct keys start distinct jobs. Without a key, identical active
+        requests can share work but a later POST can execute again.
+        HTTP request quotas still apply to replays.
+
+        Admission may reserve shared RPC allowances. Optional max_rpc_calls
+        and max_rpc_cu additionally cap this job. Authorized primary and
+        reference attempts, retries and failures count. Debits precede
+        dispatch and can include an attempt never received by the provider
+        if the process stops. Inspect GET /contracts/jobs before starting new
+        work. Recovery can resume jobs with no recorded debit when the owner
+        still matches and the database has no recovery hold. Budget and
+        admission checks run again before the job can proceed.
+        Interrupted jobs return 409 job_interrupted and require a new key
+        for a deliberate new submission during the retention period.
 
         With two providers and positive confirmations a one-block tip skew
         is allowed only with matching hashes at the common confirmed height.
@@ -811,6 +1088,9 @@ paths:
       responses:
         "200":
           description: First page of provider reports for the checked scope.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+            X-DCN-Job-Id: { $ref: "#/components/headers/JobId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmDemandPage.yaml" }
@@ -819,7 +1099,13 @@ paths:
         "401": { $ref: "#/components/responses/Error401" }
         "403": { $ref: "#/components/responses/Failure" }
         "409":
-          description: The requested block was unconfirmed (not_confirmed) or the anchor changed during the read (reorg).
+          description: >
+            Unconfirmed block (not_confirmed), changed anchor (reorg), changed
+            input for a bound key (idempotency_conflict), job_cancelled,
+            job_interrupted or job_result_evicted.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+            X-DCN-Job-Id: { $ref: "#/components/headers/JobId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmError.yaml" }
@@ -827,6 +1113,9 @@ paths:
           description: >
             The trace exceeds service limits (trace_limit). Narrow the
             scope, including when more than 64 blocks yield matches.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+            X-DCN-Job-Id: { $ref: "#/components/headers/JobId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmError.yaml" }
@@ -835,16 +1124,22 @@ paths:
         "502":
           description: Malformed or inconsistent trace data (trace_invalid) or an upstream failure.
           headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+            X-DCN-Job-Id: { $ref: "#/components/headers/JobId" }
             Retry-After: { $ref: "#/components/headers/RetryAfter" }
           content:
             application/json:
               schema: { $ref: "schemas/evmError.yaml" }
         "503":
           description: >
-            Missing RPC budget (budget_required), unsupported method
+            Missing RPC budget (budget_required), journal capacity of 50000
+            jobs exhausted (job_history_full), journal failure (job_store_unavailable),
+            recovery_read_only, unsupported method
             (trace_unavailable or rpc_method_unavailable), provider_disagreement,
             rpc_access_denied, rpc_ledger_mismatch or an unavailable service.
           headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+            X-DCN-Job-Id: { $ref: "#/components/headers/JobId" }
             Retry-After: { $ref: "#/components/headers/RetryAfter" }
           content:
             application/json:
@@ -859,9 +1154,11 @@ paths:
         For a job, supply only job_id and use the submitting credential with
         follow or admin access. Poll after Retry-After while the response is
         202. On completion the response is the original checked page or the
-        original job error. Results are retained in this process for up to
-        five minutes after completion, subject to eviction at 128 results
-        or 16 MiB. Restarting the process discards job handles.
+        original job error. The journal keeps job summaries and key bindings
+        for 24 hours after completion. Successful pages share 64 MiB. Oldest
+        completed pages are evicted first. An evicted page yields 409
+        job_result_evicted while the job remains visible in GET /contracts/jobs.
+        Neither polling nor replay refreshes an evicted result.
 
         For a cached page, use read access, chain_id and the original scope.
         Supply height or both from_block and to_block with an address.
@@ -872,7 +1169,7 @@ paths:
         - name: job_id
           in: query
           description: Opaque job identifier. Excludes every other query parameter, including chain_id.
-          schema: { type: string, minLength: 1 }
+          schema: { $ref: "schemas/evmJobId.yaml" }
         - name: chain_id
           in: query
           description: Required for cached pages. Omit when polling a job.
@@ -919,6 +1216,9 @@ paths:
       responses:
         "200":
           description: Original checked first page for a completed job, or an unchecked cached page for a scope.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+            X-DCN-Job-Id: { $ref: "#/components/headers/JobId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmDemandPage.yaml" }
@@ -927,12 +1227,20 @@ paths:
         "401": { $ref: "#/components/responses/Error401" }
         "403": { $ref: "#/components/responses/Failure" }
         "404":
-          description: Uncached scope (not_indexed) or unknown, expired, evicted or other credential's job (job_not_found).
+          description: Uncached scope (not_indexed) or unknown, expired or inaccessible job (job_not_found).
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+            X-DCN-Job-Id: { $ref: "#/components/headers/JobId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmError.yaml" }
         "409":
-          description: A stale_cursor requires restarting pagination. A job may report a reorg or an unconfirmed block.
+          description: >
+            Restart pagination on stale_cursor. A job can report reorg,
+            not_confirmed, job_cancelled, job_interrupted or job_result_evicted.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+            X-DCN-Job-Id: { $ref: "#/components/headers/JobId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmError.yaml" }
@@ -945,6 +1253,8 @@ paths:
         default: { $ref: "#/components/responses/Failure" }
 
   /contracts/live-calls:
+    parameters:
+      - $ref: "#/components/parameters/Project"
     post:
       tags: [contracts]
       operationId: POST_contractLiveCalls
@@ -965,6 +1275,8 @@ paths:
       responses:
         "200":
           description: Coverage for this block and source after the atomic import.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmLiveCallsAck.yaml" }
@@ -977,6 +1289,8 @@ paths:
             live_block_mismatch. A receipt mismatch returns live_receipt_mismatch.
             Conflicting calls for a previously accepted transaction from this
             source return live_conflict.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmError.yaml" }
@@ -1030,6 +1344,8 @@ paths:
       responses:
         "200":
           description: Matching frames and per-source coverage when a height or tx_hash was supplied.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmLiveCallsPage.yaml" }
@@ -1037,6 +1353,8 @@ paths:
         "401": { $ref: "#/components/responses/Error401" }
         "409":
           description: A stale_cursor requires restarting the query from the first page.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmError.yaml" }
@@ -1044,6 +1362,8 @@ paths:
         default: { $ref: "#/components/responses/Failure" }
 
   /contracts/observations/{address}:
+    parameters:
+      - $ref: "#/components/parameters/Project"
     get:
       tags: [contracts]
       operationId: GET_contractObservations
@@ -1099,6 +1419,8 @@ paths:
       responses:
         "200":
           description: Matching records, page status and execution coverage.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema:
@@ -1107,6 +1429,8 @@ paths:
                   - $ref: "schemas/evmDemandObservations.yaml"
         "413":
           description: Traversal exceeds the work bound. Narrow the range or depth.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmError.yaml" }
@@ -1116,6 +1440,8 @@ paths:
           $ref: "#/components/responses/Error401"
         "409":
           description: The requested state or index coverage could not be confirmed.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmError.yaml" }
@@ -1125,6 +1451,8 @@ paths:
           $ref: "#/components/responses/Failure"
 
   /contracts/simulate:
+    parameters:
+      - $ref: "#/components/parameters/Project"
     post:
       tags: [contracts]
       operationId: POST_contractSimulate
@@ -1144,6 +1472,8 @@ paths:
       responses:
         "200":
           description: Simulated outcome, gas usage, frames and state accesses.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmSimulation.yaml" }
@@ -1155,6 +1485,8 @@ paths:
           $ref: "#/components/responses/Error404"
         "409":
           description: The requested state or index coverage could not be confirmed.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmError.yaml" }
@@ -1166,6 +1498,8 @@ paths:
           $ref: "#/components/responses/Failure"
 
   /contracts/ready:
+    parameters:
+      - $ref: "#/components/parameters/Project"
     get:
       tags: [contracts]
       operationId: GET_contractReady
@@ -1178,10 +1512,13 @@ paths:
         A fixed sample block must have valid trace data. Where a call exists,
         the filter probe checks the expected frame. A dedicated event follower
         reports event_only and checks feed freshness independently of tracing.
+        A journal requiring recovery returns 503 job_store_unavailable.
+        Inspect queue.demand.store_healthy through GET /contracts/metrics.
       responses:
         "200":
           description: Readiness snapshot. A failed dependency can produce ready=false and a reason or alerts.
           headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
             Retry-After: { $ref: "#/components/headers/RetryAfter" }
           content:
             application/json:
@@ -1202,6 +1539,8 @@ paths:
           $ref: "#/components/responses/Failure"
 
   /contracts/metrics:
+    parameters:
+      - $ref: "#/components/parameters/Project"
     get:
       tags: [contracts]
       operationId: GET_contractMetrics
@@ -1212,6 +1551,8 @@ paths:
       responses:
         "200":
           description: Read operational counters and progress.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmMetrics.yaml" }
@@ -1231,6 +1572,8 @@ paths:
           $ref: "#/components/responses/Failure"
 
   /contracts/status:
+    parameters:
+      - $ref: "#/components/parameters/Project"
     post:
       tags: [contracts]
       operationId: POST_contractStatus
@@ -1243,6 +1586,8 @@ paths:
       responses:
         "200":
           description: Recover the recorded transaction state by ID or idempotency key.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmStatus.yaml" }
@@ -1256,6 +1601,8 @@ paths:
           $ref: "#/components/responses/Failure"
 
   /contracts/creations:
+    parameters:
+      - $ref: "#/components/parameters/Project"
     get:
       tags: [contracts]
       operationId: GET_contractCreations
@@ -1295,6 +1642,8 @@ paths:
       responses:
         "200":
           description: Find observed contract creations including external factories.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: "schemas/evmCreations.yaml" }
@@ -1308,6 +1657,8 @@ paths:
           $ref: "#/components/responses/Failure"
 
   /contracts/events:
+    parameters:
+      - $ref: "#/components/parameters/Project"
     get:
       tags: [contracts]
       operationId: GET_contractEvents
@@ -1337,6 +1688,8 @@ paths:
       responses:
         "200":
           description: Indexed log snapshot.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: schemas/evmEventPage.yaml }
@@ -1345,6 +1698,8 @@ paths:
         "404": { $ref: "#/components/responses/Error404" }
         "409":
           description: The chain, synchronization lock or cursor no longer matches. On stale_cursor reload the newest page.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: schemas/evmError.yaml }
@@ -1352,6 +1707,8 @@ paths:
         default: { $ref: "#/components/responses/Failure" }
 
   /contracts/event-changes:
+    parameters:
+      - $ref: "#/components/parameters/Project"
     get:
       tags: [contracts]
       operationId: GET_contractEventChanges
@@ -1381,6 +1738,8 @@ paths:
       responses:
         "200":
           description: Indexed log snapshot.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: schemas/evmEventPage.yaml }
@@ -1389,6 +1748,8 @@ paths:
         "404": { $ref: "#/components/responses/Error404" }
         "409":
           description: The chain, synchronization lock or cursor no longer matches. On stale_cursor reload the newest page.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: schemas/evmError.yaml }
@@ -1396,6 +1757,8 @@ paths:
         default: { $ref: "#/components/responses/Failure" }
 
   /contracts/event-index:
+    parameters:
+      - $ref: "#/components/parameters/Project"
     get:
       tags: [contracts]
       operationId: GET_contractEventIndex
@@ -1407,6 +1770,8 @@ paths:
       responses:
         "200":
           description: Indexed log snapshot.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: schemas/evmEventState.yaml }
@@ -1415,6 +1780,8 @@ paths:
         "404": { $ref: "#/components/responses/Error404" }
         "409":
           description: The chain, synchronization lock or cursor no longer matches. On stale_cursor reload the newest page.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: schemas/evmError.yaml }
@@ -1438,6 +1805,8 @@ paths:
       responses:
         "200":
           description: Committed progress.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema:
@@ -1456,6 +1825,8 @@ paths:
         "404": { $ref: "#/components/responses/Error404" }
         "409":
           description: The chain, synchronization lock or cursor no longer matches. On stale_cursor reload the newest page.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema: { $ref: schemas/evmError.yaml }

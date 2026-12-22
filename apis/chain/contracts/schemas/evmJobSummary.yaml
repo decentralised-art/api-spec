@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmJobSummary
+type: object
+description: >
+  A demand job and its conservative RPC debits. All timestamps are Unix seconds.
+  The service records each authorized attempt before dispatch. Counts include
+  retries, reference checks and failures and may include an attempt interrupted
+  before the provider received it. Actual provider billing may differ.
+required:
+  - seq
+  - job_id
+  - request_id
+  - state
+  - created_at
+  - started_at
+  - finished_at
+  - expires_at
+  - rpc_calls
+  - rpc_cu
+  - reference_calls
+  - max_rpc_calls
+  - max_rpc_cu
+  - code
+  - http_status
+properties:
+  seq: { type: integer, format: int64, minimum: 1, description: Journal sequence used for pagination. }
+  job_id: { $ref: evmJobId.yaml }
+  request_id: { $ref: evmRequestId.yaml }
+  state:
+    type: string
+    enum: [queued, running, succeeded, failed, cancelled, interrupted]
+  created_at: { type: integer, format: int64 }
+  started_at: { type: integer, format: int64, nullable: true }
+  finished_at: { type: integer, format: int64, nullable: true }
+  expires_at:
+    type: integer
+    format: int64
+    nullable: true
+    description: Expiry of the job and key binding, 24 hours after completion. Null while active.
+  rpc_calls: { type: integer, format: int64, minimum: 0, description: Total debited RPC attempts. }
+  rpc_cu: { type: integer, format: int64, minimum: 0, description: Total configured cost units debited. }
+  reference_calls: { type: integer, format: int64, minimum: 0, description: Subset of rpc_calls sent to the reference route or debited before interruption. }
+  max_rpc_calls: { type: integer, format: int64, minimum: 0, maximum: 9007199254740991, nullable: true }
+  max_rpc_cu: { type: integer, format: int64, minimum: 0, maximum: 9007199254740991, nullable: true }
+  code: { type: string, nullable: true, description: Terminal error code when applicable. }
+  http_status:
+    type: integer
+    nullable: true
+    minimum: 100
+    maximum: 599
+    description: Original terminal demand status. A successful job can later lose its result page.
