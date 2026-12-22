@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmDemandFrame
+type: object
+required: [evidence_id, height, hash, tx_index, tx_hash, trace_address, depth, op, from, to, selector, success, reverted]
+properties:
+  evidence_id:
+    allOf:
+      - $ref: evmHash.yaml
+    description: Stable identity of a reported trace across pages, directions and overlapping scopes. Derived from chain, block hash, transaction hash and trace path.
+  source: { type: string, enum: [trace_filter, trace_block] }
+  recorded_at: { type: integer, minimum: 0 }
+  height: { $ref: evmBlockNumber.yaml }
+  hash: { $ref: evmHash.yaml }
+  tx_index: { type: integer, minimum: 0, maximum: 9007199254740991 }
+  tx_hash: { $ref: evmHash.yaml }
+  trace_address:
+    type: array
+    maxItems: 1025
+    description: Zero-based child positions from the transaction root. Empty for the root.
+    items: { type: integer, minimum: 0, maximum: 65535 }
+  depth: { type: integer, minimum: 0, maximum: 1025 }
+  op:
+    type: string
+    enum: [CALL, STATICCALL, DELEGATECALL, CALLCODE, CREATE, CREATE2, SELFDESTRUCT]
+  from: { $ref: evmAddress.yaml }
+  to:
+    type: string
+    nullable: true
+    pattern: '^0x[a-fA-F0-9]{40}$'
+    description: Recipient, created contract or SELFDESTRUCT beneficiary. Null on a failed creation.
+  selector: { type: string, nullable: true, pattern: '^0x[a-fA-F0-9]{8}$' }
+  success:
+    type: boolean
+    description: Whether this frame itself succeeded.
+  reverted:
+    type: boolean
+    nullable: true
+    description: True on failure or ancestor rollback. Null if filtered ancestors leave the effective outcome unknown.

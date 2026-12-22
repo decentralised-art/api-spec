@@ -399,7 +399,22 @@ paths:
         contracts that depend on the supplied address. Edge orientation stays the
         same in both responses. Missing edges can also indicate missing declarations
         or an incomplete watch. This is not a trace of every EVM call.
+        Set scope=demand with from_block and to_block to read only locally
+        retained provider reports for 1 to 2048 inclusive blocks, without RPC.
+        Use depth 1–8. Omit at_block, history and strict.
+        An expired cursor or conflicting evidence returns 409. Narrow the
+        range on 413. Empty results cannot establish absence of activity.
       parameters:
+        - name: scope
+          in: query
+          description: Omit for the original index. Select demand for the offline trace graph.
+          schema: { type: string, enum: [demand] }
+        - name: from_block
+          in: query
+          schema: { $ref: "schemas/evmBlockNumber.yaml" }
+        - name: to_block
+          in: query
+          schema: { $ref: "schemas/evmBlockNumber.yaml" }
         - $ref: "#/components/parameters/Address"
         - name: chain_id
           in: query
@@ -434,7 +449,15 @@ paths:
           description: Up to 500 edges. Check truncated and watch status before assuming completeness.
           content:
             application/json:
-              schema: { $ref: "schemas/evmGraph.yaml" }
+              schema:
+                oneOf:
+                  - $ref: "schemas/evmGraph.yaml"
+                  - $ref: "schemas/evmDemandGraph.yaml"
+        "413":
+          description: Traversal exceeds the work bound. Narrow the range or depth.
+          content:
+            application/json:
+              schema: { $ref: "schemas/evmError.yaml" }
         "400":
           $ref: "#/components/responses/Error400"
         "401":
@@ -1030,7 +1053,16 @@ paths:
         transaction roots, failed attempts and effects rolled back by ancestors.
         Results are ordered chronologically. Both block bounds are inclusive.
         An empty partial page cannot establish that the address was unused.
+        Set scope=demand with from_block and to_block to read only locally
+        retained provider reports for 1 to 2048 inclusive blocks, without RPC.
+        Use kind=call. Omit offset and strict.
+        An expired cursor or conflicting evidence returns 409. Narrow the
+        range on 413. Empty results cannot establish absence of activity.
       parameters:
+        - name: scope
+          in: query
+          description: Omit for the original index. Select demand for the offline trace graph.
+          schema: { type: string, enum: [demand] }
         - $ref: "#/components/parameters/Address"
         - name: chain_id
           in: query
@@ -1069,7 +1101,15 @@ paths:
           description: Matching records, page status and execution coverage.
           content:
             application/json:
-              schema: { $ref: "schemas/evmObservations.yaml" }
+              schema:
+                oneOf:
+                  - $ref: "schemas/evmObservations.yaml"
+                  - $ref: "schemas/evmDemandObservations.yaml"
+        "413":
+          description: Traversal exceeds the work bound. Narrow the range or depth.
+          content:
+            application/json:
+              schema: { $ref: "schemas/evmError.yaml" }
         "400":
           $ref: "#/components/responses/Error400"
         "401":

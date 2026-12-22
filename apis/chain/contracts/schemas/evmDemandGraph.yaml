@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmDemandGraph
+type: object
+required: [chain_id, address, scope, direction, from_block, to_block, complete, evidence, cache_coverage, truncated, next_cursor, edges]
+description: >
+  Offline view of the project's retained on-demand reports. Includes failed attempts.
+  Overlapping reports for the same trace path are returned once. Traversal follows
+  reported addresses. It cannot establish authorship or causality between transactions.
+properties:
+  chain_id: { $ref: evmChainId.yaml }
+  address: { $ref: evmAddress.yaml }
+  scope: { type: string, enum: [demand] }
+  direction: { type: string, enum: [in, out] }
+  from_block: { $ref: evmBlockNumber.yaml }
+  to_block: { $ref: evmBlockNumber.yaml }
+  complete: { type: boolean, enum: [false] }
+  evidence: { type: string, enum: [provider_reported] }
+  cache_coverage:
+    type: string
+    enum: [none, partial, covered]
+    description: >
+      Blocks explicitly cached for this root and direction, including full block reports.
+      Incidental matches from another address can exist even with none. Covered refers
+      to requested intervals only. Neither completeness nor freshness is guaranteed.
+  truncated: { type: boolean }
+  next_cursor: { type: string, nullable: true }
+  depth: { type: integer, minimum: 1, maximum: 8 }
+  edges:
+    type: array
+    maxItems: 500
+    items: { $ref: evmDemandEdge.yaml }

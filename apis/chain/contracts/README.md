@@ -237,3 +237,23 @@ Use `GET /creations?chain_id=31337&strict=true` to find observed deployments, in
 Creation evidence carries `source=execution_index`. Optional `metadata` comes from the operator's declaration for that exact address, block and hash. It has its own source, revision, version and digest. Inspect the frame and rollback status before attributing creation. The creator does not establish authorship. A write's `value` in a storage access is a word, not evidence that an address was called. Where a receipt exists but a trace is pending, request `GET /execution` with `receipt_only=true` to see the receipt without frames.
 
 For a deliberate fee replacement of a pending transaction use a new idempotency key and set `replace_id` to the earlier preparation ID. Preserve the original transaction content. Review the new proposal, compare the nonce, data and caps, and authorize separately.
+
+### Local trace graph
+
+After obtaining a demand page, request the same evidence in either direction with
+`GET /dependencies/{address}?chain_id=1&scope=demand&direction=in&from_block=26679958&to_block=26679958&depth=1`.
+The corresponding `GET /observations/{address}` accepts the same parameters except depth.
+Both queries read only the local database. Use the same query and the returned cursor to continue.
+After HTTP 409 with `stale_cursor`, restart pagination. For the registered roles or execution index,
+omit scope and use the original endpoint parameters.
+
+Match `evidence_id` across a frame, its observation and the edge pointing from caller to target.
+Each ID names a chain, block hash, transaction hash and trace path. A rollback remains visible.
+A null rollback flag means a filtered report lacked the complete parent path. An edge at depth
+two may come from another transaction. Its `parent_evidence_id` identifies the preceding hop.
+Use the block, transaction and trace path to reason about execution order.
+
+The cache can contain incidental matches from other addresses. `cache_coverage` reports the
+portion of the requested root interval explicitly cached for that direction. Even a covered
+range has `complete=false`. Missing declarations, zero reported calls, missing snapshots and
+expired cursors are distinct outcomes. An observed address may be an externally owned account.
