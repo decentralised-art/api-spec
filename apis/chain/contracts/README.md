@@ -194,6 +194,30 @@ Block bounds are inclusive. `strict=true` returns 409 on incomplete coverage of 
 
 `direction=out` selects the initiating context and `in` selects the target. Use `kind=call` for call frames, `access` for state accesses or `all` for both. The empty path denotes a root and a child extends its parent's path. Delegation can run code at `to` using storage at `context`. An attempted call may have no code steps. A successful child may still be rolled back by an ancestor. Inspect `entered`, `success` and `reverted`. The index cannot see off-chain reads by other clients or guarantee future call targets.
 
+## On-demand traces
+
+Use a key with `follow` or `admin` on an instance configured for trace requests. A plain `POST /demand` waits up to 20 seconds for a checked page or an error, then returns a job ID with HTTP 202. Send `"async": false` to wait until completion. Add `"async": true` to obtain a short-lived job ID instead. The following example uses the helper above, the instance’s chain ID and a confirmed block height.
+
+```js
+const scope = { chain_id, height, method: "trace_block" }
+let page = await request("/demand", { ...scope, async: true })
+while (page.job_id) {
+  await new Promise(resolve => setTimeout(resolve, page.retry_after_seconds * 1000))
+  page = await request("/demand?job_id=" + encodeURIComponent(page.job_id))
+}
+console.log(page.checked, page.anchor_hash, page.items)
+```
+
+Poll the same process with the submitting key. Supply only `job_id`. A 202 includes `Retry-After` in seconds. A completed job returns the original page or error. Results expire after at most five minutes and may be evicted sooner. A 404 `job_not_found` can also mean another key owns the job. A failed job keeps its error, so further polling cannot restart it.
+
+To fetch subsequent pages use a key with `read` and `GET /demand` with the original scope, including `chain_id`, and the returned cursor. This reads the local cache with `checked=false`. Provider-reported traces always have `complete=false`.
+
+## Monitoring
+
+The `monitor` scope grants access to `GET /health`, `GET /ready` and `GET /metrics`. Use health for frequent local checks. An event-only follower checks the event index independently of execution-history coverage. On-demand probes validate a known block with both methods. A temporary provider limit exposes `retry_after_seconds` when available. Resolve `rpc_access_denied` and `rpc_quota_exceeded` before retrying. Readiness consumes RPC allowances and may return HTTP 200 with `ready=false`. Inspect `reason`, `alerts` and, in on-demand mode, `trace_methods`. Metrics reads local state, including `queue.demand`, the last trace timestamps and the indexed block age when events are enabled.
+
+When split budgets are configured, inspect each entry in `rpc_budget.providers` separately. The account totals include usage from other projects sharing the same ledger. The client list covers this project. Active reservations consume available headroom. Check the provider and client limits before resubmitting work after a quota refusal.
+
 ## Recovery and evidence in 0.4.0
 
 Check the project, capabilities and probes in `GET /ready` before using a feature. An unavailable trace provider can leave ordinary reads available. Inspect `catalogue_anchor` for the verified catalogue height and hash. An absent anchor gives no such assurance. The health endpoint only reports configuration. Operators can inspect `queue` and `rpc_total` in `GET /metrics`. Counts include the primary and control connections and index worker.

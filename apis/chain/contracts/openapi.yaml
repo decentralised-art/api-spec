@@ -44,7 +44,16 @@ components:
       type: apiKey
       in: header
       name: X-DCN-Contracts-Key
-      description: Server access key configured separately from PT authentication.
+      description: >
+        Server access key configured separately from PT authentication.
+        The monitor scope grants GET health, ready and metrics only. Monitoring
+        access via monitor or admin has independent request windows of 60 health
+        calls and 60 combined ready and metrics calls per 60 seconds. Readiness
+        RPC calls still consume configured RPC allowances.
+  headers:
+    RetryAfter:
+      description: Seconds to wait before polling or retrying. Present when the body includes retry_after_seconds.
+      schema: { type: integer, minimum: 1 }
   parameters:
     Address:
       name: address
@@ -52,6 +61,13 @@ components:
       required: true
       schema: { $ref: "schemas/evmAddress.yaml" }
   responses:
+    DemandPending:
+      description: Job accepted or still running. Poll GET /contracts/demand with only job_id using the same key.
+      headers:
+        Retry-After: { $ref: "#/components/headers/RetryAfter" }
+      content:
+        application/json:
+          schema: { $ref: "schemas/evmDemandPending.yaml" }
     Error400:
       description: Invalid request.
       content:
@@ -73,14 +89,26 @@ components:
         application/json:
           schema: { $ref: "schemas/evmError.yaml" }
     Error422:
-      description: The input could not be processed.
+      description: Invalid input or an RPC rejection (rpc_invalid_request or rpc_rejected).
       content:
         application/json:
           schema: { $ref: "schemas/evmError.yaml" }
     Error429:
       description: >
-        Request quota exceeded or the next RPC attempt would exceed the
-        configured daily or monthly allowance (rpc_budget_exceeded).
+        Request quota or concurrency exceeded (busy, ready_busy, demand_queue_full),
+        provider throttled (rpc_rate_limited), provider quota exhausted
+        (rpc_quota_exceeded), or a local project, provider or client allowance
+        would be exceeded (rpc_budget_exceeded).
+        A quota refusal can omit Retry-After. Check usage before resubmitting.
+      headers:
+        Retry-After: { $ref: "#/components/headers/RetryAfter" }
+      content:
+        application/json:
+          schema: { $ref: "schemas/evmError.yaml" }
+    RpcTimeout:
+      description: RPC request timed out (rpc_timeout). The response includes a retry delay in seconds.
+      headers:
+        Retry-After: { $ref: "#/components/headers/RetryAfter" }
       content:
         application/json:
           schema: { $ref: "schemas/evmError.yaml" }
@@ -91,6 +119,8 @@ components:
         bodies (413), unsupported media types (415), quota excess (429),
         internal failures (500), upstream errors (502), unavailable services
         (503) and timeouts (504).
+      headers:
+        Retry-After: { $ref: "#/components/headers/RetryAfter" }
       content:
         application/json:
           schema: { $ref: "schemas/evmError.yaml" }
@@ -555,7 +585,8 @@ paths:
       operationId: GET_contractHealth
       summary: Inspect service configuration
       description: >
-        Check the chain ID and compiler choices before preparing a contract.
+        Requires read, monitor or admin access. Reports configuration without
+        contacting RPC or checking the database. Use ready for dependency checks.
       responses:
         "200":
           description: Configured chain ID and available compilers.
@@ -564,6 +595,8 @@ paths:
               schema: { $ref: "schemas/evmHealth.yaml" }
         "401":
           $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Failure"
         "429":
           $ref: "#/components/responses/Error429"
         default:
@@ -725,7 +758,7 @@ paths:
       tags: [contracts]
       operationId: POST_contractDemand
       summary: Check or populate a bounded index of provider traces
-      description: >
+      description: |
         Requires follow or admin access, writable storage and a configured
         RPC budget. Select one confirmed block with trace_block or query
         traces by sender or recipient with trace_filter. The server checks
@@ -734,6 +767,19 @@ paths:
         limit bounds the response, not the number of RPC calls or units
         required to populate the index. Check GET /contracts/metrics for
         current usage. Provider reports cannot establish complete coverage.
+
+        Without async, wait up to 20 seconds for a checked page or error.
+        A slow job returns 202 and its ID. Set async to true for an immediate
+        job ID or false to wait until completion. Poll with the same credential.
+        Admission reserves any configured per-job allowances. Actual charges
+        depend on the RPC calls made and the job can still exhaust a quota.
+        Identical in-flight requests under the same credential share one job.
+        Up to 32 jobs may be outstanding, with up to 8 per quota client.
+
+        With two providers and positive confirmations a one-block tip skew
+        is allowed only with matching hashes at the common confirmed height.
+        A timeout or unavailable node may cause one full read retry. A provider
+        conflict or RPC rate limit ends the read without a partial page.
       requestBody:
         required: true
         content:
@@ -745,11 +791,12 @@ paths:
           content:
             application/json:
               schema: { $ref: "schemas/evmDemandPage.yaml" }
+        "202": { $ref: "#/components/responses/DemandPending" }
         "400": { $ref: "#/components/responses/Error400" }
         "401": { $ref: "#/components/responses/Error401" }
         "403": { $ref: "#/components/responses/Failure" }
         "409":
-          description: The requested block or chain anchor could not be confirmed.
+          description: The requested block was unconfirmed (not_confirmed) or the anchor changed during the read (reorg).
           content:
             application/json:
               schema: { $ref: "schemas/evmError.yaml" }
@@ -764,32 +811,48 @@ paths:
         "429": { $ref: "#/components/responses/Error429" }
         "502":
           description: Malformed or inconsistent trace data (trace_invalid) or an upstream failure.
+          headers:
+            Retry-After: { $ref: "#/components/headers/RetryAfter" }
           content:
             application/json:
               schema: { $ref: "schemas/evmError.yaml" }
         "503":
           description: >
-            The RPC budget is missing (budget_required), the provider does
-            not support the method (trace_unavailable), the chain readers
-            disagree or the service is unavailable.
+            Missing RPC budget (budget_required), unsupported method
+            (trace_unavailable or rpc_method_unavailable), provider_disagreement,
+            rpc_access_denied, rpc_ledger_mismatch or an unavailable service.
+          headers:
+            Retry-After: { $ref: "#/components/headers/RetryAfter" }
           content:
             application/json:
               schema: { $ref: "schemas/evmError.yaml" }
+        "504": { $ref: "#/components/responses/RpcTimeout" }
         default: { $ref: "#/components/responses/Failure" }
     get:
       tags: [contracts]
       operationId: GET_contractDemand
-      summary: Page through cached provider traces without RPC
-      description: >
-        Requires read access. Select the same method and scope as the POST.
+      summary: Poll a demand job or page through cached traces without RPC
+      description: |
+        For a job, supply only job_id and use the submitting credential with
+        follow or admin access. Poll after Retry-After while the response is
+        202. On completion the response is the original checked page or the
+        original job error. Results are retained in this process for up to
+        five minutes after completion, subject to eviction at 128 results
+        or 16 MiB. Restarting the process discards job handles.
+
+        For a cached page, use read access, chain_id and the original scope.
         Supply height or both from_block and to_block with an address.
         An interval can span at most 2048 blocks including both endpoints.
-        GET never contacts RPC and always returns checked=false on success.
+        Cached pages have checked=false, including pages after a completed job.
         Cached results may be stale. Use POST to check the chain anchor.
       parameters:
+        - name: job_id
+          in: query
+          description: Opaque job identifier. Excludes every other query parameter, including chain_id.
+          schema: { type: string, minLength: 1 }
         - name: chain_id
           in: query
-          required: true
+          description: Required for cached pages. Omit when polling a job.
           schema: { $ref: "schemas/evmChainId.yaml" }
         - name: height
           in: query
@@ -824,31 +887,38 @@ paths:
           schema: { $ref: "schemas/evmHash.yaml" }
         - name: limit
           in: query
-          schema: { type: integer, minimum: 1, maximum: 500, default: 100 }
+          description: Cached page size, default 100. Omit when polling a job.
+          schema: { type: integer, minimum: 1, maximum: 500 }
         - name: cursor
           in: query
           description: Opaque next_cursor from a previous page. Keep the same query filters.
           schema: { type: string, minLength: 1, maxLength: 512 }
       responses:
         "200":
-          description: Matching cached frames with no new chain check.
+          description: Original checked first page for a completed job, or an unchecked cached page for a scope.
           content:
             application/json:
               schema: { $ref: "schemas/evmDemandPage.yaml" }
+        "202": { $ref: "#/components/responses/DemandPending" }
         "400": { $ref: "#/components/responses/Error400" }
         "401": { $ref: "#/components/responses/Error401" }
         "403": { $ref: "#/components/responses/Failure" }
         "404":
-          description: The requested scope has no cached result (not_indexed).
+          description: Uncached scope (not_indexed) or unknown, expired, evicted or other credential's job (job_not_found).
           content:
             application/json:
               schema: { $ref: "schemas/evmError.yaml" }
         "409":
-          description: A stale_cursor requires restarting pagination.
+          description: A stale_cursor requires restarting pagination. A job may report a reorg or an unconfirmed block.
           content:
             application/json:
               schema: { $ref: "schemas/evmError.yaml" }
+        "413": { $ref: "#/components/responses/Failure" }
+        "422": { $ref: "#/components/responses/Error422" }
         "429": { $ref: "#/components/responses/Error429" }
+        "502": { $ref: "#/components/responses/Failure" }
+        "503": { $ref: "#/components/responses/Failure" }
+        "504": { $ref: "#/components/responses/RpcTimeout" }
         default: { $ref: "#/components/responses/Failure" }
 
   /contracts/live-calls:
@@ -1061,11 +1131,18 @@ paths:
       operationId: GET_contractReady
       summary: Check RPC readiness and feature availability
       description: >
-        Readiness performs RPC checks and may consume budget. On-demand mode
-        evaluates the active service without requiring continuous history coverage.
+        Requires read, monitor or admin access. Readiness performs RPC checks
+        and may consume budget. Check ready even on HTTP 200. Only one probe
+        runs at a time (429 ready_busy). Writable on-demand mode probes
+        trace_block and trace_filter without requiring continuous history.
+        A fixed sample block must have valid trace data. Where a call exists,
+        the filter probe checks the expected frame. A dedicated event follower
+        reports event_only and checks feed freshness independently of tracing.
       responses:
         "200":
-          description: Check RPC readiness and feature availability.
+          description: Readiness snapshot. A failed dependency can produce ready=false and a reason or alerts.
+          headers:
+            Retry-After: { $ref: "#/components/headers/RetryAfter" }
           content:
             application/json:
               schema: { $ref: "schemas/evmReady.yaml" }
@@ -1073,8 +1150,14 @@ paths:
           $ref: "#/components/responses/Error400"
         "401":
           $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Failure"
         "409":
           $ref: "#/components/responses/Error409"
+        "429":
+          $ref: "#/components/responses/Error429"
+        "503":
+          $ref: "#/components/responses/Failure"
         default:
           $ref: "#/components/responses/Failure"
 
@@ -1084,8 +1167,8 @@ paths:
       operationId: GET_contractMetrics
       summary: Read operational counters and progress
       description: >
-        Requires admin access. Includes durable RPC costs when budgeting is
-        configured and the current size of the on-demand trace cache.
+        Requires monitor or admin access. Reads local counters, queue state
+        and configured RPC allowances without issuing an RPC probe.
       responses:
         "200":
           description: Read operational counters and progress.
@@ -1096,8 +1179,14 @@ paths:
           $ref: "#/components/responses/Error400"
         "401":
           $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Failure"
         "409":
           $ref: "#/components/responses/Error409"
+        "429":
+          $ref: "#/components/responses/Error429"
+        "503":
+          $ref: "#/components/responses/Failure"
         default:
           $ref: "#/components/responses/Failure"
 

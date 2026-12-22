@@ -3,6 +3,18 @@
 title: EvmQueue
 type: object
 properties:
+  demand:
+    type: object
+    description: Process-local demand queue shared by synchronous and asynchronous requests.
+    properties:
+      outstanding: { type: integer, minimum: 0, description: Queued and running jobs. }
+      running: { type: integer, minimum: 0 }
+      max_active: { type: integer, minimum: 1, description: Overall outstanding job limit. }
+      max_per_client: { type: integer, minimum: 1, description: Outstanding job limit shared by keys for the same client. }
+      coalesced: { type: integer, minimum: 0, description: Requests joined to an existing job since startup. }
+      rejected: { type: integer, minimum: 0, description: Queue capacity refusals since startup. }
+      retained: { type: integer, minimum: 0, description: Completed jobs available to poll. }
+      retained_bytes: { type: integer, minimum: 0, description: Serialized bytes held for completed pages. }
   index_wait_ms: { type: integer, minimum: 0 }
   oldest_job_ms: { type: integer, minimum: 0 }
   index_active: { type: integer, minimum: 0, maximum: 1 }
@@ -16,6 +28,7 @@ properties:
   ledger_running: { type: boolean }
   graph_running: { type: boolean }
   history_running: { type: boolean }
+  events_running: { type: boolean }
 
   event_outstanding:
     type: integer

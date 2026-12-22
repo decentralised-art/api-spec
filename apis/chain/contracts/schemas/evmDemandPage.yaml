@@ -17,7 +17,7 @@ properties:
     description: Frames came from a previously stored result. A POST may still have spent units validating the anchor.
   checked:
     type: boolean
-    description: The server checked the chain anchor during this request. Always false on GET.
+    description: True for a page checked by a POST job, including a result retrieved by job_id. False for GET by scope.
   recorded_at:
     type: integer
     minimum: 0

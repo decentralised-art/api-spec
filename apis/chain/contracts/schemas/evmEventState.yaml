@@ -13,6 +13,19 @@ properties:
   tip:
     type: integer
     description: Last committed height, initially one below start.
+  block_timestamp:
+    type: integer
+    format: int64
+    nullable: true
+    description: Unix timestamp in seconds of the indexed tip, or null before ingestion.
+  age_seconds:
+    type: integer
+    minimum: 0
+    nullable: true
+    description: Seconds since the indexed block timestamp, clamped to zero. Null before ingestion.
+  stale:
+    type: boolean
+    description: True when no block is available or its age exceeds the larger of 60 seconds and two poll intervals plus 30 seconds.
   indexed_through:
     type: integer
     nullable: true

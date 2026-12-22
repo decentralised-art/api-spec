@@ -11,6 +11,11 @@ description: >
   the returned cursor.
 properties:
   chain_id: { $ref: evmChainId.yaml }
+  async:
+    type: boolean
+    description: >
+      True returns a job ID on acceptance. False waits for the checked page or error.
+      If omitted, the server waits up to 20 seconds before returning a 202 with a job ID.
   height: { $ref: evmBlockNumber.yaml }
   from_block: { $ref: evmBlockNumber.yaml }
   to_block: { $ref: evmBlockNumber.yaml }

@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmDemandPending
+type: object
+required: [job_id, state, retry_after_seconds]
+properties:
+  job_id:
+    type: string
+    minLength: 1
+    description: Opaque handle for this process and the submitting credential.
+  state: { type: string, enum: [queued, running] }
+  retry_after_seconds:
+    type: integer
+    minimum: 1
+    description: Wait at least this many seconds before polling. Also sent in Retry-After.
+example:
+  job_id: ZW1hbG9jYWxqb2JpZDEyMzQ1
+  state: queued
+  retry_after_seconds: 1

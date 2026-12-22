@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmRpcAlerts
+type: array
+description: All usage thresholds reached for the current UTC day and month.
+items:
+  type: object
+  required: [window, percent]
+  properties:
+    window: { type: string, enum: [day, month] }
+    percent: { type: integer, enum: [50, 75, 100] }

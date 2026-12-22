@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmRpcProvider
+type: object
+description: >
+  Shared provider totals across projects using the ledger. Usage includes
+  reconciliation floors. Active reservations reduce available capacity
+  until the job consumes or releases them.
+properties:
+  daily_cu: { type: integer, minimum: 0 }
+  monthly_cu: { type: integer, minimum: 0 }
+  used_day_cu: { type: integer, minimum: 0 }
+  used_month_cu: { type: integer, minimum: 0 }
+  reserve_cu: { type: integer, minimum: 0, description: Allowance held per newly admitted demand job. }
+  reserved_cu: { type: integer, minimum: 0, description: Total currently held for active jobs. }
+  calls_day: { type: integer, minimum: 0 }
+  calls_month: { type: integer, minimum: 0 }
+  rejected_day: { type: integer, minimum: 0 }
+  rejected_month: { type: integer, minimum: 0 }
+  alerts: { $ref: evmRpcAlerts.yaml }
+  client_daily_cu: { type: integer, minimum: 0 }
+  client_monthly_cu: { type: integer, minimum: 0 }
+  clients:
+    type: array
+    description: Metered clients of this project in the current UTC month. Keys may share a quota client.
+    items:
+      type: object
+      properties:
+        client: { type: string, description: Project-qualified client label. }
+        used_day_cu: { type: integer, minimum: 0 }
+        used_month_cu: { type: integer, minimum: 0 }
+        rejected_month: { type: integer, minimum: 0 }
+        alerts: { $ref: evmRpcAlerts.yaml }

@@ -4,15 +4,24 @@ title: EvmRpcBudget
 type: object
 nullable: true
 description: >
-  Project-wide RPC allowance in configured compute units (CU). Null when
-  metering is disabled. UTC calendar-day and calendar-month usage survives
-  restarts. The service reserves units before dispatch, including retries
-  and failed calls. Cache hits and callers sharing one in-flight request
-  incur no extra units. Charges use local prices and may differ from invoices.
-required: [day, month, daily_cu, monthly_cu, default_cu, used_day_cu, used_month_cu, rejected_day, rejected_month, methods]
+  Configured RPC allowances in compute units (CU). Null when metering is
+  disabled. The optional project allowance supplies aggregate counters and
+  methods. Split accounting supplies primary, reference and providers.
+  Both may be present. UTC day and month usage survives restarts.
+  Each dispatch, including retries and failed calls, consumes units.
+  Cache hits and callers sharing one in-flight request incur no extra units.
+  Charges use local prices and may differ from provider invoices.
+required: [day, month]
 properties:
   day: { type: string, format: date }
   month: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' }
+  primary: { type: string, description: Account label for the primary RPC. }
+  reference: { type: string, description: Account label for the independent reference RPC. }
+  providers:
+    type: object
+    description: Independent account ledgers keyed by configured provider label.
+    additionalProperties:
+      $ref: evmRpcProvider.yaml
   daily_cu: { type: integer, minimum: 1, maximum: 9007199254740991 }
   monthly_cu: { type: integer, minimum: 1, maximum: 9007199254740991 }
   default_cu:
