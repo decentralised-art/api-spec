@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmWatch
+type: object
+required: [chain_id, tip, tracked, failed]
+description: Last synchronization target and current status of the dependency watcher.
+properties:
+  chain_id:
+    $ref: evmChainId.yaml
+  tip:
+    type: integer
+    minimum: 0
+    nullable: true
+    description: Highest target block passed to the watcher. Individual roles can lag behind.
+  tracked:
+    type: integer
+    minimum: 0
+    description: Number of dynamic roles tracked.
+  failed:
+    type: integer
+    minimum: 0
+    description: Number of dynamic roles with a watch failure.
+  address:
+    $ref: evmAddress.yaml
+  roles:
+    type: array
+    description: Per-role indexing progress for the selected address.
+    items:
+      type: object
+      required: [role, from_block, indexed_through, failed, start_hash, version]
+      properties:
+        role:
+          type: string
+          pattern: '^[A-Za-z0-9_.-]+$'
+          minLength: 1
+          maxLength: 64
+        from_block:
+          $ref: evmBlockNumber.yaml
+        indexed_through:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          nullable: true
+          description: Last block indexed for this role, or null before the first block.
+        failed:
+          type: boolean
+        version: { type: integer, minimum: 1 }
+        start_hash: { $ref: evmHash.yaml }
+        disabled: { type: boolean }
+  anchor: { $ref: evmAnchor.yaml }

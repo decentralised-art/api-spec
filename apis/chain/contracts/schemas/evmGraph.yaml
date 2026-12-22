@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmGraph
+type: object
+required: [chain_id, address, direction, edges, truncated]
+properties:
+  chain_id:
+    $ref: evmChainId.yaml
+  address:
+    $ref: evmAddress.yaml
+  direction:
+    type: string
+    enum: [out, in]
+  edges:
+    type: array
+    maxItems: 500
+    items:
+      $ref: evmEdge.yaml
+  truncated:
+    type: boolean
+    description: True when the traversal reached a result bound and data may be omitted.
+  complete:
+    type: boolean
+    description: Coverage of the requested graph. Independent of page size.
+  indexed_through: { type: integer, minimum: 0, nullable: true }
+  tip: { type: integer, minimum: 0, nullable: true }
+  revision: { type: integer, minimum: 0 }
+  next_cursor: { type: string, nullable: true }
+  scope: { type: string, enum: [registered_roles] }
+  at_block: { type: integer, minimum: 0, nullable: true }
+  tracked: { type: integer, minimum: 0 }
+  failed: { type: integer, minimum: 0 }
+  anchor: { $ref: evmAnchor.yaml }

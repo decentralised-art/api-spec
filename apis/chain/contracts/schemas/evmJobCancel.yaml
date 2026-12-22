@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmJobCancel
+type: object
+additionalProperties: false
+required: [job_id]
+properties:
+  job_id: { $ref: evmJobId.yaml }
+example:
+  job_id: ZW1hbG9jYWxqb2JpZDEyMzQ1

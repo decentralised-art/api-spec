@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmFollowRequest
+type: object
+required: [chain_id, address, from_block, abi, dependencies]
+additionalProperties: false
+description: >
+  Monitor an existing contract from a confirmed block, inclusive. Supply
+  the ABI fragments for its address getters and events. Each role must
+  be unique. A static address declaration is not accepted.
+properties:
+  chain_id:
+    $ref: evmChainId.yaml
+  address:
+    $ref: evmAddress.yaml
+  from_block:
+    $ref: evmBlockNumber.yaml
+  abi:
+    $ref: evmAbi.yaml
+  dependencies:
+    type: array
+    minItems: 1
+    maxItems: 32
+    items:
+      allOf:
+        - $ref: evmDependency.yaml
+        - not:
+            required: [address]

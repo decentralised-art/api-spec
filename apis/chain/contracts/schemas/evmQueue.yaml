@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmQueue
+type: object
+properties:
+  demand:
+    type: object
+    description: Process-local demand queue shared by synchronous and asynchronous requests.
+    properties:
+      durable: { type: boolean, description: Durable demand journal enabled. }
+      store_healthy:
+        type: boolean
+        description: False if a persistence failure requires recovery. Check durable separately.
+        example: true
+      handoff_enabled: { type: boolean, description: Process handoff of completed polling records enabled. }
+      outstanding: { type: integer, minimum: 0, description: Queued and running jobs. }
+      running: { type: integer, minimum: 0 }
+      max_active: { type: integer, minimum: 1, description: Overall outstanding job limit. }
+      max_per_client: { type: integer, minimum: 1, description: Outstanding job limit shared by keys for the same client. }
+      coalesced: { type: integer, minimum: 0, description: Requests joined to an existing job since startup. }
+      rejected: { type: integer, minimum: 0, description: Queue capacity refusals since startup. }
+      retained: { type: integer, minimum: 0, description: Completed jobs retained in memory. Journal retention is separate. }
+      retained_bytes: { type: integer, minimum: 0, description: Serialized page bytes held in memory. }
+  cache_reads:
+    type: object
+    description: >
+      Dedicated admission for GET demand polling, cached pages and graph reads
+      with scope=demand. Queue counters cover this process since startup.
+    properties:
+      workers: { type: integer, minimum: 1 }
+      limit: { type: integer, minimum: 1 }
+      max_wait_ms: { type: integer, minimum: 1 }
+      outstanding: { type: integer, minimum: 0 }
+      peak: { type: integer, minimum: 0 }
+      rejected: { type: integer, minimum: 0, description: Capacity refusals. }
+      expired: { type: integer, minimum: 0, description: Queue deadline expirations. }
+  index_wait_ms: { type: integer, minimum: 0 }
+  oldest_job_ms: { type: integer, minimum: 0 }
+  index_active: { type: integer, minimum: 0, maximum: 1 }
+  index_waiting: { type: integer, minimum: 0, maximum: 1 }
+  ledger_pending: { type: integer, minimum: 0 }
+  index_unchanged_seconds: { type: number, minimum: 0 }
+  stalled: { type: boolean }
+  oldest_gap: { type: integer, minimum: 0, nullable: true }
+  active: { type: integer, minimum: 0 }
+  compiling: { type: boolean }
+  ledger_running: { type: boolean }
+  graph_running: { type: boolean }
+  history_running: { type: boolean }
+  events_running: { type: boolean }
+
+  event_outstanding:
+    type: integer
+    minimum: 0
+    maximum: 128
+    description: Admitted feed and change-page reads, including those waiting for a worker.
+  event_backlog:
+    type: integer
+    minimum: 0
+    maximum: 128
+    description: Feed reservations beyond the regular admission window. This is not a count of busy threads.
+  outstanding:
+    type: integer
+    minimum: 0
+    description: All admitted requests, including the bounded event read queue.

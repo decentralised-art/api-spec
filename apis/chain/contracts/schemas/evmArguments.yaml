@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmArguments
+type: array
+description: >
+  Positional arguments in ABI order. For overloaded functions, supply the
+  full signature in the method field. Pass large integers as decimal strings,
+  bytes as 0x-prefixed hex and tuples as arrays or objects with named fields.
+items: {}
+default: []

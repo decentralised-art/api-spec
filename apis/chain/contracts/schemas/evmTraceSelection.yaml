@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmTraceSelection
+type: object
+required: [addresses, batch_size, candidates, verified, pending, failed, first_unresolved, retry_after_ms]
+description: >
+  A transaction is selected once if its top-level recipient, successfully
+  created top-level contract or a receipt log emitter matches a configured
+  address. Other internal interactions may be missed. Each selected transaction
+  is traced as a whole. Counts describe the visible history prefix in coverage
+  responses and the stored queue in metrics.
+properties:
+  addresses:
+    type: array
+    minItems: 1
+    maxItems: 256
+    uniqueItems: true
+    items: { $ref: evmAddress.yaml }
+    description: Sorted, normalized addresses bound to this history index.
+  batch_size:
+    type: integer
+    minimum: 1
+    maximum: 128
+    description: Maximum number of selected transactions to trace per indexing pass.
+  candidates:
+    type: integer
+    minimum: 0
+    description: Total selected transactions, equal to verified plus pending plus failed.
+  verified:
+    type: integer
+    minimum: 0
+    description: Selected transactions with verified execution evidence.
+  pending:
+    type: integer
+    minimum: 0
+    description: Selected transactions awaiting their first trace attempt.
+  failed:
+    type: integer
+    minimum: 0
+    description: Selected transactions whose latest trace attempt failed.
+  first_unresolved:
+    type: integer
+    nullable: true
+    minimum: 0
+    maximum: 9007199254740991
+    description: Earliest block containing a pending or failed transaction, or null if none.
+  retry_after_ms:
+    type: integer
+    minimum: 0
+    description: >
+      Unix timestamp in milliseconds until which automatic tracing is paused
+      for this chain when the RPC method is unavailable. Zero indicates no
+      chain-wide pause. Individual retries can still have their own delays.

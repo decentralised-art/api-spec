@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmAccess
+type: object
+required: [path, op, from, to, slot, step, reverted]
+description: A state or account access observed during execution.
+properties:
+  path:
+    type: array
+    description: Path of the frame accessing the state.
+    items: { type: integer, minimum: 0, maximum: 9007199254740991 }
+  op:
+    type: string
+    minLength: 1
+    description: Observed EVM operation, for example SLOAD, SSTORE or BALANCE.
+  from:
+    allOf:
+      - $ref: evmOptionalAddress.yaml
+    description: Execution context making the access.
+  to:
+    allOf:
+      - $ref: evmOptionalAddress.yaml
+    description: Account whose state or code is accessed.
+  slot:
+    type: string
+    nullable: true
+    pattern: '^0x[a-fA-F0-9]{64}$'
+    description: Storage key, or null for an access without a slot.
+  step:
+    type: integer
+    minimum: 0
+    maximum: 9007199254740991
+  reverted:
+    type: boolean
+    description: The enclosing frame or one of its ancestors reverted.
+  value:
+    type: string
+    nullable: true
+    pattern: '^0x[a-fA-F0-9]{64}$'
+    description: Word written by SSTORE or TSTORE if available. Check reverted. A word alone is not proof of a call.

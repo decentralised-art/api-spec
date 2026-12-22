@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmDiscoverRequest
+type: object
+additionalProperties: false
+required: [chain_id, address]
+description: >
+  Inspect runtime code and configuration at the selected block without
+  registering a watch. Omit ABI to use the catalogue entry, if available.
+  Supply an empty array to skip ABI-based getter discovery.
+properties:
+  chain_id:
+    $ref: evmChainId.yaml
+  address:
+    $ref: evmAddress.yaml
+  block:
+    oneOf:
+      - $ref: evmBlockNumber.yaml
+      - type: string
+        enum: [latest, safe, finalized]
+  abi:
+    $ref: evmAbi.yaml
+example:
+  chain_id: 31337
+  address: "0x0000000000000000000000000000000000000011"
+  block: latest

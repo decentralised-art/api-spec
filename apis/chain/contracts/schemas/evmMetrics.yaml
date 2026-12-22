@@ -1,0 +1,103 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmMetrics
+type: object
+properties:
+  database_readable: { type: boolean }
+  trace_methods: { $ref: evmTraceMethods.yaml }
+  requests: { type: integer, minimum: 0 }
+  errors: { type: integer, minimum: 0 }
+  units: { type: integer, minimum: 0, description: API request units charged by the service. }
+  status:
+    type: object
+    description: Request counts keyed by HTTP status code.
+    additionalProperties: { type: integer, minimum: 0 }
+  operations:
+    type: object
+    description: Per-operation totals since process startup.
+    additionalProperties:
+      type: object
+      properties:
+        calls: { type: integer, minimum: 0 }
+        errors: { type: integer, minimum: 0 }
+        ms: { type: integer, minimum: 0 }
+        max_ms: { type: integer, minimum: 0 }
+        latency_ms:
+          type: object
+          description: Disjoint response-time buckets le_50, le_250, le_1000, le_5000 and gt_5000. Empty buckets can be absent.
+          additionalProperties: { type: integer, minimum: 0 }
+  disk:
+    type: object
+    properties:
+      free_bytes: { type: integer, minimum: 0 }
+      db_bytes: { type: integer, minimum: 0 }
+  rpc:
+    type: object
+    description: >
+      Calls by RPC method. Reference and spare connections prefix method
+      names with control: or event_spare_N: respectively. Timestamps use
+      Unix milliseconds. Unobserved outcomes are null.
+    additionalProperties:
+      type: object
+      properties:
+        calls: { type: integer, minimum: 0 }
+        errors: { type: integer, minimum: 0 }
+        ms: { type: integer, minimum: 0 }
+        max_ms: { type: integer, minimum: 0 }
+        bytes: { type: integer, minimum: 0 }
+        coalesced: { type: integer, minimum: 0 }
+        cache_hits: { type: integer, minimum: 0 }
+        last_success_ms: { type: integer, format: int64, nullable: true }
+        last_failure_ms: { type: integer, format: int64, nullable: true }
+        last_error: { type: string, nullable: true }
+  rpc_budget: { $ref: evmRpcBudget.yaml }
+  demand:
+    type: object
+    required: [only, max_scopes, scopes, frames]
+    properties:
+      only: { type: boolean, description: On-demand mode is enabled. }
+      max_scopes: { type: integer, minimum: 1, maximum: 100000, description: Configured cache scope limit. }
+      scopes: { type: integer, minimum: 0, description: Number of cached trace scopes. }
+      frames: { type: integer, minimum: 0, description: Total frames across the cached scopes. }
+  events: { $ref: evmEventState.yaml }
+  queue: { $ref: evmQueue.yaml }
+  trace_queue:
+    allOf:
+      - $ref: evmTraceSelection.yaml
+    description: Present in selective mode. Stored queue counts may extend beyond the current RPC tip.
+  jobs:
+    type: object
+    additionalProperties: true
+    properties:
+      demand:
+        type: object
+        description: Demand worker totals. Timestamps use Unix milliseconds and appear as jobs run.
+        properties:
+          calls: { type: integer, minimum: 0 }
+          errors: { type: integer, minimum: 0 }
+          running_since: { type: integer, format: int64 }
+          last_success: { type: integer, format: int64 }
+          last_error: { type: integer, format: int64 }
+      events:
+        type: object
+        additionalProperties: true
+        properties:
+          providers:
+            type: object
+            description: Slots used for the last successful event synchronization. Zero is the primary, one the reference and two through five the configured standbys. Counters reset at startup.
+            properties:
+              primary_slot: { type: integer, minimum: 0, maximum: 5 }
+              reference_slot: { type: integer, minimum: 1, maximum: 5, nullable: true }
+              standbys: { type: integer, minimum: 0, maximum: 4 }
+              failures: { type: integer, minimum: 0 }
+              switches: { type: integer, minimum: 0 }
+              head_retries: { type: integer, minimum: 0 }
+  rpc_total:
+    type: object
+    description: Cumulative provider and index worker traffic across primary, control and standby connections.
+    properties:
+      calls: { type: integer, minimum: 0 }
+      bytes: { type: integer, minimum: 0 }
+      ms: { type: number, minimum: 0 }
+      errors: { type: integer, minimum: 0 }
+additionalProperties: true

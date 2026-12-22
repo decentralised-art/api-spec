@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmWriteRequest
+type: object
+additionalProperties: false
+required: [kind, chain_id, from, to]
+description: >
+  Prepare a transaction for an existing contract. Supply the ABI and a
+  method, or only raw calldata in data. Use 0x for an empty payload.
+oneOf:
+  - required: [abi, method]
+    not:
+      required: [data]
+  - required: [data]
+    not:
+      anyOf:
+        - required: [method]
+        - required: [args]
+        - required: [abi]
+properties:
+  data:
+    allOf:
+      - $ref: evmBytes.yaml
+    maxLength: 262146
+  kind:
+    type: string
+    enum: [write]
+  chain_id:
+    $ref: evmChainId.yaml
+  from:
+    $ref: evmAddress.yaml
+  to:
+    $ref: evmAddress.yaml
+  abi:
+    $ref: evmAbi.yaml
+  method:
+    type: string
+    minLength: 1
+    maxLength: 2048
+    description: Unambiguous method name or canonical ABI signature with explicit integer sizes.
+  args:
+    $ref: evmArguments.yaml
+  value:
+    $ref: evmAmount.yaml
+  idempotency_key:
+    $ref: evmIdempotencyKey.yaml
+  replace_id:
+    allOf:
+      - $ref: evmHash.yaml
+    description: Prepare a separately approved fee replacement of an existing pending transaction.
+anyOf:
+  - required: [idempotency_key]
+  - properties:
+      chain_id: { type: integer, enum: [31337] }

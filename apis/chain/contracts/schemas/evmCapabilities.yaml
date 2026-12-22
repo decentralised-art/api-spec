@@ -1,0 +1,103 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmCapabilities
+type: object
+description: Local configuration and permissions for the requesting credential.
+required: [chain_id, project, scopes, read_only, demand, graph, compile, simulate, relay, events, cache_read_limit, cache_queue_ms]
+properties:
+  chain_id: { $ref: evmChainId.yaml }
+  project: { type: string }
+  scopes:
+    type: array
+    items: { type: string }
+  read_only: { type: boolean }
+  demand:
+    type: object
+    required:
+      - submit
+      - cached_read
+      - history
+      - cancel
+      - idempotency
+      - retention_seconds
+      - result_cache_bytes
+      - max_history_jobs
+      - max_request_receipts
+      - max_range_blocks
+      - max_page_size
+      - max_active
+      - max_per_client
+      - limits
+      - restart
+    properties:
+      submit: { type: boolean }
+      cached_read: { type: boolean }
+      history: { type: boolean }
+      cancel: { type: boolean }
+      idempotency: { type: boolean }
+      retention_seconds: { type: integer, minimum: 1 }
+      result_cache_bytes: { type: integer, minimum: 1 }
+      max_history_jobs: { type: integer, minimum: 1, description: Journal capacity across all credentials. }
+      max_request_receipts: { type: integer, minimum: 1, description: Recent request receipts retained across jobs. }
+      max_range_blocks: { type: integer, minimum: 1 }
+      max_page_size: { type: integer, minimum: 1 }
+      max_active: { type: integer, minimum: 1 }
+      max_per_client: { type: integer, minimum: 1 }
+      limits:
+        type: array
+        items: { type: string, enum: [max_rpc_calls, max_rpc_cu] }
+      restart: { type: string, enum: [resume_undispatched_only] }
+      pricing:
+        type: object
+        description: Current RPC debit schedules, present when submit is enabled. These are local cost units.
+        required: [unit, primary, reference]
+        properties:
+          unit: { type: string, enum: [configured_cu] }
+          primary: { $ref: evmRpcSchedule.yaml }
+          reference: { $ref: evmRpcSchedule.yaml }
+  graph:
+    type: object
+    required: [demand, complete]
+    properties:
+      demand: { type: boolean }
+      quality: { type: boolean }
+      trace_reference_configured: { type: boolean }
+      complete: { type: boolean, enum: [false] }
+  compile: { type: boolean }
+  simulate: { type: boolean }
+  relay: { type: boolean }
+  events: { type: boolean }
+  cache_read_limit: { type: integer, minimum: 1, maximum: 1024 }
+  cache_queue_ms: { type: integer, minimum: 1, maximum: 30000 }
+example:
+  chain_id: 31337
+  project: local
+  scopes: [read, follow]
+  read_only: false
+  demand:
+    submit: true
+    cached_read: true
+    history: true
+    cancel: true
+    idempotency: true
+    retention_seconds: 86400
+    result_cache_bytes: 67108864
+    max_history_jobs: 50000
+    max_request_receipts: 100000
+    max_range_blocks: 2048
+    max_page_size: 500
+    max_active: 32
+    max_per_client: 8
+    limits: [max_rpc_calls, max_rpc_cu]
+    restart: resume_undispatched_only
+    pricing:
+      unit: configured_cu
+      primary: { default_cu: 20, methods: { trace_block: 200 } }
+      reference: { default_cu: 20, methods: {} }
+  graph: { demand: true, complete: false }
+  compile: false
+  simulate: false
+  relay: false
+  events: false
+  cache_read_limit: 128
+  cache_queue_ms: 2000

@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmDependency
+type: object
+additionalProperties: false
+required: [role]
+description: >
+  A named relationship from the new deployment to one address at a time.
+  Supply a fixed address, an address getter, an event and field, or a
+  combination. A declared address can seed a dynamic role. Roles must be
+  unique in a deployment. The address and getter describe configuration.
+  They do not prove which contracts a specific transaction called.
+properties:
+  role:
+    type: string
+    minLength: 1
+    maxLength: 64
+    pattern: '^[A-Za-z0-9_.-]+$'
+  address:
+    $ref: evmAddress.yaml
+  getter:
+    type: string
+    minLength: 1
+    maxLength: 512
+    description: ABI name or signature of a zero-argument function returning one address.
+  event:
+    type: string
+    minLength: 1
+    maxLength: 512
+    description: Name or full signature of a non-anonymous event in the deployment ABI.
+  field:
+    type: string
+    minLength: 1
+    maxLength: 512
+    description: Name of the address parameter of the event. Required with event.
+oneOf:
+  - required: [event, field]
+  - anyOf:
+      - required: [address]
+      - required: [getter]
+    not:
+      anyOf:
+        - required: [event]
+        - required: [field]
+example:
+  role: source
+  getter: source()
+  event: SourceChanged(address)
+  field: next

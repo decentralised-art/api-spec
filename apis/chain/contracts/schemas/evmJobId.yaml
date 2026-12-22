@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmJobId
+type: string
+pattern: '^[A-Za-z0-9_-]{24}$'
+description: Opaque handle tied to the submitting credential and journal.
+example: ZW1hbG9jYWxqb2JpZDEyMzQ1

@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmSendResponse
+type: object
+required: [id, tx_hash, status]
+properties:
+  id:
+    $ref: evmHash.yaml
+  tx_hash:
+    $ref: evmHash.yaml
+  status:
+    type: string
+    enum: [pending, included, mined, reverted, replaced, unknown, orphaned]

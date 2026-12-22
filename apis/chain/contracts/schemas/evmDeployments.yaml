@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmDeployments
+type: object
+required: [items, total]
+properties:
+  items:
+    type: array
+    items:
+      $ref: evmDeployment.yaml
+  total:
+    type: integer
+    minimum: 0
+    description: Number of catalogue entries matching the filter before pagination.
+  catalogue_anchor: { $ref: evmAnchor.yaml }

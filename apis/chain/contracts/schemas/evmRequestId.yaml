@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmRequestId
+type: string
+pattern: '^[A-Za-z0-9_-]{22}$'
+description: Server-generated correlation ID for one HTTP request, including retries.
+example: AAECAwQFBgcICQoLDA0ODw

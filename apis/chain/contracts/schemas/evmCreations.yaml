@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmCreations
+type: object
+required: [chain_id, coverage, complete, truncated, next_cursor, items]
+properties:
+  chain_id: { $ref: evmChainId.yaml }
+  coverage: { $ref: evmCoverage.yaml }
+  complete:
+    type: boolean
+    description: Always false in selective mode. Strict queries and used=false then return HTTP 409 with incomplete_range.
+  truncated: { type: boolean }
+  next_cursor: { type: string, nullable: true }
+  items:
+    type: array
+    maxItems: 200
+    items:
+      type: object
+      required: [address, creator, selector, block_number, block_hash, tx_index, tx_hash, frame]
+      properties:
+        address: { $ref: evmAddress.yaml }
+        creator: { $ref: evmAddress.yaml }
+        selector:
+          type: string
+          nullable: true
+          pattern: '^0x[a-fA-F0-9]{8}$'
+          description: Outer transaction method selector when available.
+        block_number: { $ref: evmBlockNumber.yaml }
+        block_hash: { $ref: evmHash.yaml }
+        tx_index: { type: integer, minimum: 0 }
+        tx_hash: { $ref: evmHash.yaml }
+        frame: { $ref: evmFrame.yaml }
+        source: { type: string, enum: [execution_index] }
+        used:
+          type: boolean
+          nullable: true
+          description: >
+            A later successful call to this address was observed before the
+            snapshot ended. Null when no such call was observed in selective mode.
+        matched_usage:
+          type: boolean
+          nullable: true
+          description: >
+            The requested selector was seen in a successful later top-level
+            call. Null if selective mode cannot establish a match.
+        metadata:
+          type: object
+          description: Optional operator declaration for the creation, independent of execution evidence.
+          required: [source, revision, version, digest]
+          properties:
+            source: { type: string, enum: [operator_declared] }
+            revision: { type: integer, minimum: 1 }
+            version: { type: string }
+            digest: { type: string }
+            description: { type: string, nullable: true }

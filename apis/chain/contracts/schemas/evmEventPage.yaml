@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmEventPage
+allOf:
+  - $ref: evmEventState.yaml
+  - type: object
+    required: [items, has_more, range_truncated, through, next_cursor]
+    properties:
+      has_more: { type: boolean }
+      range_truncated:
+        type: boolean
+        description: The requested lower bound precedes local coverage.
+      through: { type: integer, format: int64 }
+      next_cursor:
+        type: string
+        nullable: true
+        description: Continue in the same direction with identical filters. Polling changes also returns a cursor on an empty page.
+      changes_cursor:
+        type: string
+        description: Pass this token from the newest-first page to event-changes to receive new logs.
+      items:
+        type: array
+        maxItems: 100
+        items:
+          type: object
+          required: [block_number, block_hash, transaction_hash, transaction_index, log_index, address, topics, timestamp, finalized]
+          properties:
+            block_number: { type: integer, format: int64 }
+            block_hash: { $ref: evmHash.yaml }
+            transaction_hash: { $ref: evmHash.yaml }
+            transaction_index: { type: integer, minimum: 0 }
+            log_index: { type: integer, minimum: 0 }
+            address: { $ref: evmAddress.yaml }
+            topics:
+              type: array
+              maxItems: 4
+              items: { $ref: evmHash.yaml }
+            data: { type: string, pattern: '^0x([a-fA-F0-9]{2})*$' }
+            timestamp: { type: integer, format: int64, description: Block timestamp in seconds. }
+            finalized: { type: boolean }

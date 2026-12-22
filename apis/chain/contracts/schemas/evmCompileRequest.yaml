@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmCompileRequest
+type: object
+additionalProperties: false
+required: [sources, entry, contract]
+description: >
+  A self-contained Solidity project. Source names are relative paths.
+  Include all imports. The compiler does not fetch files or URLs.
+  The source contents must fit in 1 MiB in total.
+properties:
+  sources:
+    type: object
+    minProperties: 1
+    maxProperties: 128
+    additionalProperties:
+      type: string
+    description: Source text keyed by Solidity source unit name.
+  entry:
+    type: string
+    minLength: 1
+    maxLength: 256
+    description: Key in sources containing the contract to compile.
+  contract:
+    type: string
+    minLength: 1
+    maxLength: 128
+    pattern: '^[A-Za-z_$][A-Za-z0-9_$]*$'
+    description: Contract name in the entry source.
+  compiler:
+    type: string
+    enum: ["0.8.26", "0.8.28", "0.8.29", "0.8.30"]
+    default: "0.8.30"
+  optimizer:
+    type: boolean
+    default: true
+  runs:
+    type: integer
+    minimum: 0
+    maximum: 1000000
+    default: 200
+  via_ir:
+    type: boolean
+    default: false
+  evm_version:
+    type: string
+    enum: [paris, shanghai, cancun]
+    default: shanghai
+  libraries:
+    type: object
+    description: Library addresses keyed by source unit and then library name.
+    additionalProperties:
+      type: object
+      additionalProperties:
+        $ref: evmAddress.yaml
+example:
+  entry: Greeting.sol
+  contract: Greeting
+  sources:
+    Greeting.sol: |
+      // SPDX-License-Identifier: MIT
+      pragma solidity ^0.8.26;
+      contract Greeting {
+          string public text;
+          constructor(string memory greeting) { text = greeting; }
+      }

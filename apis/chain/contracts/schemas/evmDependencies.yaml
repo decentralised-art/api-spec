@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmDependencies
+type: array
+description: Declarations retained with the deployment. Query the graph for observed targets.
+maxItems: 32
+items:
+  $ref: evmDependency.yaml

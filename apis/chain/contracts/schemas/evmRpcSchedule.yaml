@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmRpcSchedule
+type: object
+required: [default_cu, methods]
+properties:
+  default_cu:
+    type: integer
+    format: int64
+    minimum: 0
+    description: Configured cost of a method with no override.
+  methods:
+    type: object
+    description: Configured cost overrides keyed by RPC method. Method availability is independent.
+    additionalProperties: { type: integer, format: int64, minimum: 0 }
