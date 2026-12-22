@@ -288,3 +288,21 @@ The cache can contain incidental matches from other addresses. `cache_coverage` 
 portion of the requested root interval explicitly cached for that direction. Even a covered
 range has `complete=false`. Missing declarations, zero reported calls, missing snapshots and
 expired cursors are distinct outcomes. An observed address may be an externally owned account.
+
+## Managed access (optional Services profile)
+
+Authenticate with a wallet session at the Services API and create a project and a key under
+`/services/developer/projects`. Send its ID in `X-DCN-Project` and the one-time key in
+`X-DCN-Contracts-Key`. A bearer session does not grant Chain access. The HTTPS team proxy
+accepts only this restricted subset. Operator keys remain on the internal listener.
+
+- `read` allows GET capabilities, cached demand reads and dependencies or observations
+  with `scope=demand`. The Ethereum cache is shared. Job history is private.
+- `read` plus `follow` also allows demand POST, demand polling, jobs and cancellation.
+  Only the same logical key can replay an idempotency key or inspect its job.
+  Rotation retains that key ID and spend. Work pinned to an old version cannot start a new RPC.
+- Each authorized RPC attempt records its CU and simulated price at dispatch, even if a
+  provider fails. A cache hit or replay without an RPC adds no usage. Check account,
+  project and key limits for `team_budget_exceeded` (429). Limits renew on UTC boundaries.
+  A 403 `team_key_inactive` stops prior work. A 503 `team_unavailable` means the meter
+  cannot authorize the operation. Query the stored job before submitting new work.

@@ -3,7 +3,7 @@ openapi: 3.0.3
 
 info:
   title: decentralised.art EVM Contracts API
-  version: 0.5.0
+  version: 0.6.0
   description: |
     Optional service for ordinary EVM contracts on one configured network.
     Compile a closed set of Solidity sources or provide bytecode and a JSON
@@ -22,6 +22,15 @@ info:
     X-Request-Id of each response and X-DCN-Job-Id when present. A durable
     job can outlive a service restart. Retrieve its history with GET /contracts/jobs
     or cancel outstanding work with POST /contracts/cancel.
+
+    Services-managed keys (dcn2_ plus 64 lowercase hex characters) require
+    X-DCN-Project, the 32-character lowercase hex Services project ID.
+    These keys allow only capabilities, demand cache reads and the demand
+    graph. A follow grant also allows submitting demand, polling jobs,
+    history and cancellation within one logical key. A 403 team_key_inactive
+    stops work after key changes. A 429 team_budget_exceeded indicates an
+    account, project or key limit. A 503 team_unavailable blocks unmetered
+    work. Existing operator keys keep their configured scopes.
 
     Every route requires a separate service key, including health checks.
     Use a trusted backend client. Keep signing keys in the wallet. Send
@@ -71,7 +80,7 @@ components:
     Project:
       name: X-DCN-Project
       in: header
-      description: Optional project assertion. A different project returns 403 project_mismatch.
+      description: Required for Services-managed keys, otherwise optional. A different project returns 403 project_mismatch.
       schema: { type: string, minLength: 1 }
     Address:
       name: address
