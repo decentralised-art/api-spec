@@ -7,14 +7,14 @@ required:
   [
     address,
     limit,
-    owned_connectors,
-    owned_transformations,
-    owned_conditions,
+    authored_connectors,
+    authored_transformations,
+    authored_conditions,
     cursor_connectors,
     cursor_transformations,
     cursor_conditions,
   ]
-description: Cursor-based account ownership response.
+description: Cursor-based account authorship response.
 
 properties:
   address:
@@ -26,23 +26,23 @@ properties:
     maximum: 256
     description: Page size used for this response.
 
-  owned_connectors:
+  authored_connectors:
     type: array
     items:
       type: string
-    description: Owned connector names.
+    description: Authored connector names.
 
-  owned_transformations:
+  authored_transformations:
     type: array
     items:
       type: string
-    description: Owned transformation names.
+    description: Authored transformation names.
 
-  owned_conditions:
+  authored_conditions:
     type: array
     items:
       type: string
-    description: Owned condition names.
+    description: Authored condition names.
 
   cursor_connectors:
     $ref: "nameCursorState.yaml"

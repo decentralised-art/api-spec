@@ -6,8 +6,8 @@ additionalProperties: false
 required: [from, to, data, chainId, gas]
 description: >
   Registry call ready for eth_sendTransaction; quantities are hex, as wallets
-  expect. The calldata carries an empty owner signature, which the registry
-  accepts because the owner is the sender.
+  expect. The registry makes the sender the entity's author, so it must be sent
+  from `from`.
 
 properties:
   from:

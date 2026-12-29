@@ -3,7 +3,7 @@
 title: ConfirmRequest
 type: object
 required: [name, content_hash, tx_hash]
-description: Confirm a publication transaction the owner's wallet sent.
+description: Confirm a publication transaction the author's wallet sent.
 
 properties:
   name:

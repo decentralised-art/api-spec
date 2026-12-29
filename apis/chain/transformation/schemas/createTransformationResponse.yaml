@@ -3,7 +3,7 @@
 title: CreateTransformationResponse
 type: object
 additionalProperties: false
-required: [name, owner, address, args_count]
+required: [name, author, address, args_count]
 description: Create transformation response
 
 properties:
@@ -11,7 +11,7 @@ properties:
     type: string
     description: Name of the created transformation
 
-  owner:
+  author:
     $ref: "../../../../shared/schemas/address.yaml"
 
   address:

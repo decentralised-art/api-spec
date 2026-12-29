@@ -115,7 +115,10 @@ paths:
         `condition_added`). The JSON in each delta `data:` frame conforms to
         `schemas/feedStreamDelta.yaml`; `stream_meta` frame data conforms to
         `schemas/feedStreamMeta.yaml`. Idle live streams emit keepalive
-        comments.
+        comments. Concurrent streams are bounded globally and per client. The client
+        is the socket peer, or the X-Real-IP a configured trusted proxy reports; IPv6
+        clients are grouped by /64. Admission failures occur before streaming begins
+        and return an empty body with Retry-After.
 
       parameters:
         - name: since_seq
@@ -150,11 +153,23 @@ paths:
 
                 id: 42
                 event: connector_added
-                data: {"stream_seq":42,"event_type":"connector_added","status":"finalized","feed_id":"eth:1:connector_added:demo","history_cursor":"c1710000000000:10:0:eth:1:connector_added:demo","created_at_ms":1710000000000,"payload":{"type":"connector","name":"demo","owner":"0x0000000000000000000000000000000000000000"}}
+                data: {"stream_seq":42,"event_type":"connector_added","status":"finalized","feed_id":"eth:1:connector_added:demo","history_cursor":"c1710000000000:10:0:eth:1:connector_added:demo","created_at_ms":1710000000000,"payload":{"type":"connector","name":"demo","author":"0x0000000000000000000000000000000000000000"}}
 
                 event: stream_meta
                 data: {"has_more":false,"last_seq":42,"requested_since_seq":0,"min_available_seq":1,"replay_floor_seq":1,"stale_since_seq":false}
 
+        "429":
+          description: Client concurrent stream limit reached. Empty body.
+          headers:
+            Retry-After:
+              schema: { type: integer, minimum: 1 }
+              description: Seconds to wait before retrying.
+        "503":
+          description: Global stream capacity exhausted. Empty body.
+          headers:
+            Retry-After:
+              schema: { type: integer, minimum: 1 }
+              description: Seconds to wait before retrying.
         "400":
           description: Invalid query.
           content:
