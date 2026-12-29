@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmLiveCallsAck
+description: Coverage after an import, including any previously accepted transactions.
+allOf:
+  - $ref: evmLiveCallsBlock.yaml
+  - type: object
+    required: [chain_id, inserted_transactions, inserted_calls, evidence, complete]
+    properties:
+      chain_id: { $ref: evmChainId.yaml }
+      inserted_transactions:
+        type: integer
+        minimum: 0
+        description: Newly stored transactions. Zero for an identical or shorter retry.
+      inserted_calls:
+        type: integer
+        minimum: 0
+        description: Newly stored frames.
+      evidence: { type: string, enum: [operator_reported] }
+      complete:
+        type: boolean
+        enum: [false]
+        description: This import makes no claim of chain-wide coverage.

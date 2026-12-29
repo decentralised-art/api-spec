@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmLiveCallsPage
+type: object
+required: [chain_id, evidence, complete, items, next_cursor]
+properties:
+  chain_id: { $ref: evmChainId.yaml }
+  evidence: { type: string, enum: [operator_reported] }
+  complete:
+    type: boolean
+    enum: [false]
+    description: An empty result cannot establish that no dependency exists.
+  blocks:
+    type: array
+    description: Source coverage for a single height or transaction query.
+    items: { $ref: evmLiveCallsBlock.yaml }
+  items:
+    type: array
+    maxItems: 1000
+    items:
+      type: object
+      required: [height, hash, source, tx_hash, tx_index, ordinal, depth, parent_ordinal, op, from, to, selector, success, reverted, block_complete]
+      properties:
+        height: { $ref: evmBlockNumber.yaml }
+        hash: { $ref: evmHash.yaml }
+        source: { type: string, enum: [geth_live, geth_replay] }
+        tx_hash: { $ref: evmHash.yaml }
+        tx_index: { type: integer, minimum: 0 }
+        ordinal:
+          type: integer
+          minimum: 0
+          description: Zero-based position in the transaction's preorder traversal.
+        depth: { type: integer, minimum: 0, maximum: 1025 }
+        parent_ordinal:
+          type: integer
+          minimum: 0
+          nullable: true
+          description: Parent frame position in this transaction, or null for the root.
+        op:
+          type: string
+          enum: [CALL, STATICCALL, DELEGATECALL, CALLCODE, CREATE, CREATE2, SELFDESTRUCT]
+        from: { $ref: evmAddress.yaml }
+        to: { $ref: evmAddress.yaml }
+        selector: { type: string, nullable: true, pattern: '^0x[a-fA-F0-9]{8}$' }
+        success:
+          type: boolean
+          description: Whether this frame succeeded locally.
+        reverted:
+          type: boolean
+          description: True when this frame or any ancestor failed.
+        block_complete:
+          type: boolean
+          description: This source reported all transactions in the containing block.
+  next_cursor:
+    type: string
+    nullable: true
+    description: Opaque cursor for the same query. Null at the end of the page sequence.

@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmJobDetail
+description: >
+  The top-level request_id identifies the initial submission. The most recent
+  retained receipts appear first. Read the result through GET /contracts/demand.
+allOf:
+  - $ref: evmJobSummary.yaml
+  - type: object
+    required: [result_retained, requests]
+    properties:
+      result_retained:
+        type: boolean
+        description: True if the original successful page remains in the journal.
+      requests:
+        type: array
+        maxItems: 100
+        items:
+          type: object
+          required: [request_id, action, created_at]
+          properties:
+            request_id: { $ref: evmRequestId.yaml }
+            action: { type: string, enum: [submit, join, replay, cancel] }
+            created_at: { type: integer, format: int64, description: Unix seconds. }
+example:
+  seq: 42
+  job_id: ZW1hbG9jYWxqb2JpZDEyMzQ1
+  request_id: AAECAwQFBgcICQoLDA0ODw
+  state: interrupted
+  created_at: 1800000000
+  started_at: 1800000001
+  finished_at: 1800000008
+  expires_at: 1800086408
+  rpc_calls: 2
+  rpc_cu: 40
+  reference_calls: 1
+  max_rpc_calls: 12
+  max_rpc_cu: 1000
+  code: job_interrupted
+  http_status: 409
+  result_retained: false
+  requests:
+    - { request_id: EBESExQVFhcYGRobHB0eHw, action: replay, created_at: 1800000010 }
+    - { request_id: AAECAwQFBgcICQoLDA0ODw, action: submit, created_at: 1800000000 }

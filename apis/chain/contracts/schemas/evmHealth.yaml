@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmHealth
+type: object
+required: [chain_id, status, compilers]
+properties:
+  chain_id:
+    $ref: evmChainId.yaml
+  status:
+    type: string
+    enum: [ok]
+  compilers:
+    type: array
+    items:
+      type: string
+    description: Solidity compiler versions available on this instance.

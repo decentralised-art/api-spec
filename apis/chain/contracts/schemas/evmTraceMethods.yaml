@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmTraceMethods
+type: object
+description: >
+  Outcomes of validated trace_block and trace_filter reads in on-demand mode.
+  Timestamps use Unix milliseconds. Outcomes unseen since this process
+  started are null. Readiness adds probe results when the chain check
+  succeeds and trace probes run.
+properties:
+  trace_block: { $ref: evmTraceMethod.yaml }
+  trace_filter: { $ref: evmTraceMethod.yaml }

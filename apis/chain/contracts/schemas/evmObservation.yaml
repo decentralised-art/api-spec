@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmObservation
+type: object
+required: [tx_hash, block_number, block_hash, tx_index, kind]
+description: An observed call or state access with its position in the indexed chain.
+oneOf:
+  - required: [frame]
+    properties:
+      kind: { type: string, enum: [call] }
+    not:
+      required: [access]
+  - required: [access]
+    properties:
+      kind: { type: string, enum: [access] }
+    not:
+      required: [frame]
+properties:
+  tx_hash:
+    $ref: evmHash.yaml
+  block_number:
+    $ref: evmBlockNumber.yaml
+  block_hash:
+    $ref: evmHash.yaml
+  tx_index:
+    type: integer
+    minimum: 0
+    maximum: 9007199254740991
+  kind:
+    type: string
+    enum: [call, access]
+  frame:
+    $ref: evmFrame.yaml
+  access:
+    $ref: evmAccess.yaml

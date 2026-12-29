@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmConfirmRequest
+type: object
+additionalProperties: false
+required: [id, tx_hash]
+properties:
+  id:
+    $ref: evmHash.yaml
+  tx_hash:
+    $ref: evmHash.yaml

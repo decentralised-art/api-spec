@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmFrame
+type: object
+required: [path, op, from, to, context, entered, success, reverted, step]
+description: >
+  A root execution or nested EVM call or creation attempt. The caller's
+  context, target and storage context may differ during delegated execution.
+  Addresses can be null when unresolved, for example after a failed creation.
+properties:
+  path:
+    type: array
+    description: Child positions from the root. The root has an empty path.
+    items: { type: integer, minimum: 0, maximum: 9007199254740991 }
+  op:
+    type: string
+    minLength: 1
+    description: TX or CREATE at the root, or an EVM call or creation opcode.
+  from:
+    allOf:
+      - $ref: evmOptionalAddress.yaml
+    description: Initiating account or execution context.
+  to:
+    allOf:
+      - $ref: evmOptionalAddress.yaml
+    description: Target code address or created address.
+  context:
+    allOf:
+      - $ref: evmOptionalAddress.yaml
+    description: Address whose storage is used by this frame.
+  entered:
+    type: boolean
+    description: Whether execution steps were observed in the frame.
+  success:
+    type: boolean
+    description: Local success before considering ancestor failures.
+  reverted:
+    type: boolean
+    description: The frame or an ancestor reverted, including any effects of this frame.
+  step:
+    type: integer
+    minimum: 0
+    maximum: 9007199254740991
+    description: Position in the execution trace.

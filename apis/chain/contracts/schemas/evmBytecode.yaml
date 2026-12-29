@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmBytecode
+type: string
+pattern: '^0x(?:[a-fA-F0-9]{2})+$'
+description: >
+  Fully linked creation bytecode. For typed deployments the prepare operation
+  appends the constructor arguments. An empty ABI also allows complete initcode.

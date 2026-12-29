@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmCallResponse
+type: object
+required: [chain_id, to, block_number, block_hash, data, return_data, result]
+properties:
+  chain_id:
+    $ref: evmChainId.yaml
+  to:
+    $ref: evmAddress.yaml
+  block_number:
+    $ref: evmBlockNumber.yaml
+  block_hash:
+    $ref: evmHash.yaml
+  data:
+    $ref: evmBytes.yaml
+  return_data:
+    type: string
+    maxLength: 262146
+    pattern: '^0x(?:[a-fA-F0-9]{2})*$'
+    description: Hex encoding of the raw result. The limit before encoding is 128 KiB.
+  result:
+    type: array
+    description: >
+      ABI outputs in order. Integers at all levels are decimal strings.
+      Tuples and arrays are represented as arrays. A single return value
+      occupies the first element. For a raw call this array is empty.
+    items: {}

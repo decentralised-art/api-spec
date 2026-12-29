@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmTraceMethod
+type: object
+properties:
+  last_success_ms: { type: integer, format: int64, nullable: true }
+  last_failure_ms: { type: integer, format: int64, nullable: true }
+  last_error: { type: string, nullable: true, description: Latest recorded RPC failure code. }
+  available: { type: boolean, description: Result of the current readiness probe. }
+  height: { type: integer, minimum: 0, description: Block tested by the probe. }
+  retry_after_seconds: { type: integer, minimum: 1 }
+  reason: { type: string, description: Error code from a failed probe. }

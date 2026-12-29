@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmTransaction
+type: object
+required: [type, chain_id, from, to, data, value, nonce, gas_limit, max_fee_per_gas, max_priority_fee_per_gas]
+description: >
+  Unsigned EIP-1559 transaction. Verify the network, signer, target, bytes,
+  value, nonce and fee limits locally. For creation, to is null. A wallet
+  should omit the recipient when signing a creation transaction.
+properties:
+  type:
+    type: integer
+    enum: [2]
+  chain_id:
+    $ref: evmChainId.yaml
+  from:
+    $ref: evmAddress.yaml
+  to:
+    $ref: evmOptionalAddress.yaml
+  data:
+    $ref: evmBytes.yaml
+  value:
+    $ref: evmAmount.yaml
+  nonce:
+    type: integer
+    minimum: 0
+  gas_limit:
+    $ref: evmAmount.yaml
+  max_fee_per_gas:
+    $ref: evmAmount.yaml
+  max_priority_fee_per_gas:
+    $ref: evmAmount.yaml

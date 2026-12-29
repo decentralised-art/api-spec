@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmObservations
+type: object
+required: [chain_id, address, direction, kind, from_block, to_block, coverage, complete, total, truncated, items]
+description: Indexed activity for an address, including attempts that reverted.
+properties:
+  chain_id:
+    $ref: evmChainId.yaml
+  address:
+    $ref: evmAddress.yaml
+  direction:
+    type: string
+    enum: [out, in]
+  kind:
+    type: string
+    enum: [call, access, all]
+  from_block:
+    $ref: evmBlockNumber.yaml
+  to_block:
+    $ref: evmBlockNumber.yaml
+  coverage:
+    $ref: evmCoverage.yaml
+  complete:
+    type: boolean
+    description: Whether the requested block range is fully indexed. Independent of pagination.
+  total:
+    type: integer
+    minimum: 0
+    maximum: 9007199254740991
+    description: Number of matching records in the indexed part of this range.
+  truncated:
+    type: boolean
+    description: Whether more results are available after this page.
+  items:
+    type: array
+    maxItems: 200
+    items: { $ref: evmObservation.yaml }
+  next_cursor: { type: string, nullable: true }

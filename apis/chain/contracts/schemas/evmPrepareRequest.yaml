@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmPrepareRequest
+description: Deploy creation bytecode or write to a contract using its ABI or raw calldata.
+oneOf:
+  - $ref: evmDeployRequest.yaml
+  - $ref: evmWriteRequest.yaml
+discriminator:
+  propertyName: kind
+  mapping:
+    deploy: evmDeployRequest.yaml
+    write: evmWriteRequest.yaml

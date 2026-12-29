@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmSimulation
+type: object
+required: [simulated, chain_id, to, block_number, block_hash, data, return_data, result, success, gas_used, frames, accesses]
+description: A traced call at a specific block. No transaction or index entry is created.
+properties:
+  evidence_source: { type: string, enum: [primary, compared] }
+  simulated:
+    type: boolean
+    enum: [true]
+  chain_id:
+    $ref: evmChainId.yaml
+  to:
+    $ref: evmOptionalAddress.yaml
+  block_number:
+    $ref: evmBlockNumber.yaml
+  block_hash:
+    $ref: evmHash.yaml
+  data:
+    $ref: evmBytes.yaml
+  return_data:
+    allOf:
+      - $ref: evmBytes.yaml
+    description: Raw output or available revert data.
+  result:
+    type: array
+    description: ABI-decoded results. Empty on revert or for raw calldata.
+    items: {}
+  success:
+    type: boolean
+    description: Whether simulated execution succeeded.
+  gas_used:
+    type: string
+    pattern: '^(0|[1-9][0-9]*)$'
+    description: Gas used by the simulation in decimal units.
+  frames:
+    type: array
+    minItems: 1
+    maxItems: 4096
+    items: { $ref: evmFrame.yaml }
+  accesses:
+    type: array
+    maxItems: 16384
+    items: { $ref: evmAccess.yaml }
+  mode: { type: string, enum: [prepared, exploratory] }
+  intent_id: { type: string, nullable: true, pattern: '^0x[a-fA-F0-9]{64}$' }
+  predicted_address: { $ref: evmOptionalAddress.yaml }
+  assumptions:
+    type: object
+    properties:
+      balance: { $ref: evmAmount.yaml }
+      max_total_cost: { $ref: evmAmount.yaml }
+    additionalProperties: true

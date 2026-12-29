@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmConfirmResponse
+type: object
+required: [id, tx_hash, status]
+properties:
+  id:
+    $ref: evmHash.yaml
+  tx_hash:
+    $ref: evmHash.yaml
+  status:
+    type: string
+    enum: [pending, included, mined, reverted, replaced, unknown, orphaned]
+    description: A mined result has passed the configured confirmation depth.
+  block_number:
+    $ref: evmBlockNumber.yaml
+  block_hash:
+    $ref: evmHash.yaml
+  contract_address:
+    $ref: evmOptionalAddress.yaml
+  gas_used:
+    $ref: evmAmount.yaml
+  logs:
+    type: array
+    items:
+      type: object
+      required: [address, topics, data, index]
+      properties:
+        address:
+          $ref: evmAddress.yaml
+        topics:
+          type: array
+          items:
+            $ref: evmHash.yaml
+        data:
+          $ref: evmBytes.yaml
+        index:
+          type: integer
+          minimum: 0
+  catalogue_status:
+    type: string
+    enum: [registered, empty_code, failed]
+  observation_status:
+    type: string
+    enum: [registered, conflict, failed]
+  warnings:
+    type: array
+    items: { type: string }
+  dependency_conflicts:
+    type: array
+    items: { type: string }
+    description: Role names requiring an explicit operator decision, independent of the receipt outcome.

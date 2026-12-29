@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmAbi
+type: array
+maxItems: 2048
+description: >
+  Solidity JSON ABI. Supply objects from the compiler, including the constructor
+  if it takes arguments. Tuple components may themselves contain nested tuples.
+  A function signature alone cannot describe return types or mutability.
+items:
+  type: object
+  additionalProperties: true
+  required: [type]
+  properties:
+    type:
+      type: string
+      enum: [function, event, constructor, fallback, receive, error]
+example:
+  - type: function
+    name: source
+    inputs: []
+    outputs:
+      - name: ""
+        type: address
+    stateMutability: view

@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmError
+type: object
+required: [code, message]
+description: Contract service error.
+properties:
+  code:
+    type: string
+    description: Machine-readable error code.
+  message:
+    type: string
+    description: Explanation of the failure.
+  retry_after_seconds:
+    type: integer
+    minimum: 1
+    description: Optional wait in seconds, also sent in Retry-After. A finished job retains its original error.

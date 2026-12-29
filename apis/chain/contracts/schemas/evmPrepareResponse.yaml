@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmPrepareResponse
+type: object
+required: [id, expires_at, transaction, max_cost]
+properties:
+  id:
+    $ref: evmHash.yaml
+  expires_at:
+    type: integer
+    minimum: 0
+    description: Expiry timestamp in Unix seconds.
+  transaction:
+    $ref: evmTransaction.yaml
+  max_cost:
+    type: string
+    pattern: '^(0|[1-9][0-9]*)$'
+    description: Transaction value plus gas limit times maximum fee per gas, in wei.

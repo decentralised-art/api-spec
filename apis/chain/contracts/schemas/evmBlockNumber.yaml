@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmBlockNumber
+type: integer
+minimum: 0
+maximum: 9007199254740991
+description: Block height on the configured network.

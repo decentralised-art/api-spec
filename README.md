@@ -25,6 +25,7 @@ contracts live in `apis/chain/<group>/openapi.yaml`.
 - [Feed](https://decentralised-art.github.io/api-spec/feed.html)
 - [Runner](https://decentralised-art.github.io/api-spec/runner.html)
 - [Publish](https://decentralised-art.github.io/api-spec/publish.html)
+- [EVM contracts](apis/chain/contracts/README.md) (optional service, [OpenAPI](apis/chain/contracts/openapi.yaml))
 
 ---
 

@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmLiveCallsReport
+type: object
+additionalProperties: false
+required: [version, chain_id, height, hash, parent, source, transactions]
+description: >
+  Operator-supplied call frames for one indexed block. Report transactions
+  in their original order, beginning at index zero. An empty array is valid
+  only for a block with no transactions. A report contains at most 131072
+  call frames in total. The wire size limit also applies.
+properties:
+  version: { type: integer, enum: [1] }
+  chain_id: { $ref: evmChainId.yaml }
+  height: { $ref: evmBlockNumber.yaml }
+  hash: { $ref: evmHash.yaml }
+  parent: { $ref: evmHash.yaml }
+  source:
+    type: string
+    enum: [geth_live, geth_replay]
+    description: Operator's label for a live node or a separate replay.
+  transactions:
+    type: array
+    maxItems: 32768
+    items:
+      type: object
+      additionalProperties: false
+      required: [tx_index, tx_hash, gas_used, success, calls]
+      properties:
+        tx_index: { type: integer, minimum: 0, maximum: 32767 }
+        tx_hash: { $ref: evmHash.yaml }
+        gas_used: { type: integer, minimum: 0, maximum: 9007199254740991 }
+        success: { type: boolean }
+        calls:
+          type: array
+          minItems: 1
+          maxItems: 131072
+          description: >
+            Preorder traversal with one root CALL or CREATE at depth zero.
+            The root success must match the receipt. Each additional frame
+            must have a parent at the preceding depth. SELFDESTRUCT is a leaf.
+          items:
+            type: object
+            additionalProperties: false
+            required: [depth, op, from, to, selector, success, reverted]
+            properties:
+              depth: { type: integer, minimum: 0, maximum: 1025 }
+              op:
+                type: string
+                enum: [CALL, STATICCALL, DELEGATECALL, CALLCODE, CREATE, CREATE2, SELFDESTRUCT]
+              from: { $ref: evmAddress.yaml }
+              to: { $ref: evmAddress.yaml }
+              selector:
+                type: string
+                nullable: true
+                pattern: '^0x[a-fA-F0-9]{8}$'
+                description: >
+                  First four input bytes if present. Use null for shorter input,
+                  CREATE, CREATE2 and SELFDESTRUCT.
+              success:
+                type: boolean
+                description: Whether this frame succeeded locally.
+              reverted:
+                type: boolean
+                description: True when this frame or any ancestor failed.

@@ -1,0 +1,113 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmCoverage
+type: object
+required: [chain_id, from_block, tip, indexed_through, block_hash, complete, transactions, failed_block, error]
+description: >
+  Progress of the shared execution index on this network. Coverage applies
+  only to transactions in the recorded block range. It excludes simulations,
+  private reads and hypothetical future calls.
+properties:
+  receipt_only:
+    type: boolean
+    description: >
+      The receipts-v1 profile indexes receipts without requesting execution traces.
+      GET /contracts/live-calls reports operator-supplied calls separately.
+  selection:
+    description: Present only in selective tracing mode. Completion applies solely to the configured selection.
+    allOf:
+      - $ref: evmTraceSelection.yaml
+      - type: object
+        required: [through, complete]
+        properties:
+          through:
+            type: integer
+            nullable: true
+            minimum: 0
+            maximum: 9007199254740991
+            description: >
+              Last contiguous block with verified receipts and all selected
+              traces verified, or null before the first such block.
+          complete:
+            type: boolean
+            description: The selection is verified through the confirmed tip and the source is current.
+  evidence_source: { type: string, enum: [primary, compared] }
+  oldest_gap_seconds: { type: integer, minimum: 0, nullable: true }
+  chain_id:
+    $ref: evmChainId.yaml
+  from_block:
+    $ref: evmBlockNumber.yaml
+  tip:
+    allOf:
+      - $ref: evmBlockNumber.yaml
+    description: Confirmed block height targeted by this index.
+  indexed_through:
+    type: integer
+    nullable: true
+    minimum: 0
+    maximum: 9007199254740991
+    description: Last contiguous fully traced block. Null before the first such block and in selective or receipt-only mode.
+  block_hash:
+    type: string
+    nullable: true
+    pattern: '^0x[a-fA-F0-9]{64}$'
+    description: Hash of indexed_through when available.
+  complete:
+    type: boolean
+    description: All block transactions from the configured start through tip have been traced. Always false in selective or receipt-only mode.
+  transactions:
+    type: integer
+    minimum: 0
+    maximum: 9007199254740991
+    description: Number of transactions with verified execution evidence. In selective mode this counts verified candidates.
+  failed_block:
+    type: integer
+    nullable: true
+    minimum: 0
+    maximum: 9007199254740991
+    description: First blocked height, if an indexing failure occurred.
+  error:
+    type: string
+    nullable: true
+    description: Indexing failure diagnostic, or null.
+  verified_through:
+    type: object
+    required: [headers, receipts, frames, accesses]
+    description: Last contiguous verified block per layer. Frames and accesses are null in selective or receipt-only mode.
+    properties:
+      headers: { type: integer, minimum: 0, nullable: true }
+      receipts: { type: integer, minimum: 0, nullable: true }
+      frames: { type: integer, minimum: 0, nullable: true }
+      accesses: { type: integer, minimum: 0, nullable: true }
+  scanned_through: { type: integer, nullable: true, minimum: 0 }
+  stale: { type: boolean }
+  gap_count:
+    type: integer
+    minimum: 0
+    description: Block-level gaps. Failed and pending selected traces are counted separately in selection.
+  receipt_count: { type: integer, minimum: 0 }
+  revision: { type: integer, minimum: 0 }
+  source_state: { type: string }
+  gaps:
+    type: array
+    maxItems: 64
+    items:
+      type: object
+      required: [block_number, error, attempts, category, receipts]
+      properties:
+        block_number: { $ref: evmBlockNumber.yaml }
+        error: { type: string }
+        attempts: { type: integer, minimum: 0 }
+        category: { type: string, enum: [temporary, limit, evidence] }
+        receipts: { type: boolean }
+example:
+  chain_id: 31337
+  from_block: 0
+  tip: 12
+  verified_through: { headers: 12, receipts: 11, frames: 9, accesses: 9 }
+  indexed_through: 9
+  block_hash: "0x0000000000000000000000000000000000000000000000000000000000000001"
+  complete: false
+  transactions: 4
+  failed_block: null
+  error: null

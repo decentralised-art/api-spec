@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmDemandQuality
+type: object
+description: >
+  Point observations in a retained local snapshot. Trace counts apply to the requested root
+  and direction. Proxy samples apply to the root in either direction and use the primary
+  node. Adjacent samples may have gaps. Changes between samples can be missed.
+required: [from_block, to_block, covered_blocks, dual_blocks, last_checked_at, missing_ranges, proxy_history, static_edges, sources, truncated]
+properties:
+  from_block: { $ref: evmBlockNumber.yaml }
+  to_block: { $ref: evmBlockNumber.yaml }
+  covered_blocks: { type: integer, minimum: 0, maximum: 2048 }
+  dual_blocks: { type: integer, minimum: 0, maximum: 2048 }
+  last_checked_at:
+    type: integer
+    nullable: true
+    description: Latest relevant trace capture in Unix seconds, independent of chain tip and proxy observations.
+  first_checked_at: { type: integer, nullable: true }
+  missing_ranges:
+    type: array
+    items:
+      type: object
+      required: [from_block, to_block]
+      properties:
+        from_block: { $ref: evmBlockNumber.yaml }
+        to_block: { $ref: evmBlockNumber.yaml }
+  proxy_history:
+    type: array
+    maxItems: 2048
+    items:
+      type: object
+      required: [address, block_number, block_hash, recorded_at, kind, implementation, beacon, changed]
+      properties:
+        address: { $ref: evmAddress.yaml }
+        block_number: { $ref: evmBlockNumber.yaml }
+        block_hash: { $ref: evmHash.yaml }
+        recorded_at: { type: integer }
+        kind: { type: string, enum: [eip1967, beacon, eip1167, unresolved, none] }
+        implementation: { type: string, nullable: true }
+        implementation_code_hash: { type: string, nullable: true }
+        code_hash: { type: string, nullable: true }
+        beacon: { type: string, nullable: true }
+        changed:
+          type: boolean
+          nullable: true
+          description: Different resolved version from preceding sample in this window. Null when incomparable.
+  static_edges:
+    type: array
+    maxItems: 512
+    description: >
+      Direct root edges in query direction with original orientation. Includes sampled
+      proxy links, candidate PUSH20 literals and retained configured relationships.
+      None of these by itself establishes execution. Repeated on each trace page.
+    items:
+      type: object
+      required: [from, to, kind, source, block_number]
+      properties:
+        from: { $ref: evmAddress.yaml }
+        to: { $ref: evmAddress.yaml }
+        kind: { type: string }
+        source: { type: string }
+        block_number: { type: integer, nullable: true }
+        block_hash: { $ref: evmHash.yaml }
+        end_block: { type: integer, nullable: true }
+  sources:
+    type: array
+    maxItems: 256
+    items:
+      type: object
+      required: [address, origin, source_hash, license]
+      properties:
+        address: { $ref: evmAddress.yaml }
+        origin: { type: string, enum: [solc_metadata, unknown] }
+        source_hash: { type: string, nullable: true }
+        artifact_hash: { $ref: evmHash.yaml }
+        license: { type: string, nullable: true, description: Per-unit SPDX declaration reported by the compiler. No rights inferred. }
+  truncated:
+    type: boolean
+    description: Some static or source records were omitted. Narrow the interval. Trace pagination uses next_cursor separately.

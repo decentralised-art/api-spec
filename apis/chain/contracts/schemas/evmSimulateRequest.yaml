@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmSimulateRequest
+description: Explore a call or simulate a specific prepared transaction, including creation.
+oneOf:
+  - $ref: evmCallRequest.yaml
+  - type: object
+    additionalProperties: false
+    required: [chain_id, intent_id]
+    properties:
+      chain_id: { $ref: evmChainId.yaml }
+      intent_id: { $ref: evmHash.yaml }
+      block:
+        oneOf:
+          - $ref: evmBlockNumber.yaml
+          - type: string
+            enum: [latest, safe, finalized]

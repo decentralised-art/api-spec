@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: MIT
+
+title: EvmReady
+type: object
+required: [ready, chain_id, capabilities]
+properties:
+  version: { type: string }
+  database_readable: { type: boolean, description: The readiness query could read the local project. }
+  chain_verified: { type: boolean, description: The configured chain checks succeeded. }
+  control_node: { type: boolean, description: An independent reference RPC is configured. }
+  confirmations: { type: integer, minimum: 0 }
+  tip: { type: integer, description: Confirmed height returned by chain verification. }
+  reason: { type: string, description: Failure code. Early failures may omit alerts and probe details. }
+  event_only: { type: boolean, description: Dedicated event feed with no execution-history worker. }
+  retry_after_seconds: { type: integer, minimum: 1 }
+  trace_methods: { $ref: evmTraceMethods.yaml }
+  on_demand:
+    type: boolean
+    description: >
+      Automatic history and event polling is disabled. Readiness in this
+      mode does not imply live coverage or a complete execution history.
+  events: { $ref: evmEventState.yaml }
+  ready:
+    type: boolean
+    description: Pending or failed selected traces prevent readiness even when the event feed is current.
+  index: { $ref: evmCoverage.yaml }
+  lag:
+    type: integer
+    minimum: 0
+    description: >
+      Blocks behind the confirmed tip for contiguous receipt coverage in
+      selective or receipt-only mode, or contiguous trace coverage in full mode. The count
+      starts at the configured first block if no such coverage exists.
+  alerts:
+    type: array
+    items: { type: string }
+    description: >
+      Examples include trace_block_unavailable, trace_filter_unavailable,
+      database_unavailable, recovery_blocked, disk_low, events_incomplete,
+      selected_trace_pending and selected_trace_failed. Continuous event
+      indexing reports events_incomplete when stale, pending, catching up
+      or degraded.
+  chain_id: { $ref: evmChainId.yaml }
+  profile:
+    type: string
+    description: Active execution profile. The receipts-v1 profile skips execution analysis probes.
+  capabilities:
+    type: object
+    additionalProperties: true
+    properties:
+      read: { type: boolean }
+      compile: { type: boolean }
+      relay: { type: boolean }
+      analysis:
+        type: boolean
+        description: Verified RPC execution analysis is available. False under receipts-v1.
+      demand:
+        type: boolean
+        description: >
+          A writable store and RPC budget are configured for POST /demand.
+          In on-demand mode a failed trace probe disables this readiness
+          flag. Quota and method checks still apply to each request.
+      live_calls:
+        type: boolean
+        description: The operator-reported Geth call index is available independently of RPC tracing.
+  project: { type: string }
+  probes:
+    type: object
+    nullable: true
+    description: Execution analysis probes are null under receipts-v1. See trace_methods for separate demand probes.
+    properties:
+      historical_call: { type: boolean }
+      trace_call: { type: boolean }
+      trace_transaction: { type: boolean }
+  queue: { $ref: evmQueue.yaml }
+  catalogue_anchor: { $ref: evmAnchor.yaml }
+  watch: { $ref: evmWatch.yaml }
