@@ -10,7 +10,7 @@ required:
     condition_name,
     condition_args,
     static_ri,
-    owner,
+    author,
     address,
     format_hash,
   ]
@@ -44,7 +44,7 @@ properties:
       $ref: "runningInstance.yaml"
     description: Static running-instance map keyed by decimal position; empty object when none.
 
-  owner:
+  author:
     $ref: "../../../../shared/schemas/address.yaml"
 
   address:

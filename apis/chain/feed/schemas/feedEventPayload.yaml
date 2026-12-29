@@ -3,7 +3,7 @@
 title: FeedEventPayload
 type: object
 additionalProperties: true
-required: [type, name, owner]
+required: [type, name, author]
 description: >
   Compact feed payload for discovery. Full entity details are available through
   the exact entity endpoints.
@@ -18,5 +18,5 @@ properties:
     type: string
     description: Entity name.
 
-  owner:
+  author:
     $ref: "../../../../shared/schemas/address.yaml"

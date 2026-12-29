@@ -3,8 +3,13 @@
 title: PreparedPublication
 type: object
 additionalProperties: false
-required: [status, kind, name, transaction, address, content_hash, publication_nonce, deadline]
-description: The transaction the owner's wallet must send to publish the entity.
+required: [status, kind, name, transaction, address, content_hash]
+description: >
+  The transaction the author's wallet must send to publish the entity under PT
+  protocol version 1. The registry makes the sender the entity's author.
+  Connector creation data contains the canonical typed definition and its
+  captured dependency identities; it cannot install a substitute connector
+  implementation.
 
 properties:
   status:
@@ -19,19 +24,12 @@ properties:
 
   address:
     $ref: "../../../../shared/schemas/address.yaml"
+    description: >
+      CREATE2(registry, keccak256(abi.encode(kind, keccak256(name))),
+      keccak256(creation code)), where a connector's creation code is the
+      EIP-1167 clone of the registry's connector implementation with the clone
+      args its build returns.
 
   content_hash: { $ref: "hash32.yaml" }
-
-  publication_nonce:
-    type: integer
-    format: int64
-    minimum: 0
-    description: Owner's publication nonce bound into the transaction.
-
-  deadline:
-    type: integer
-    format: int64
-    minimum: 0
-    description: Unix seconds after which the registry refuses the transaction.
 
   signing: { $ref: "signingFields.yaml" }

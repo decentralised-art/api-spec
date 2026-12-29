@@ -3,7 +3,7 @@
 title: SendRequest
 type: object
 required: [name, content_hash, raw_tx]
-description: Broadcast a publication transaction the owner signed offline.
+description: Broadcast a publication transaction the author signed offline.
 
 properties:
   name:

@@ -4,7 +4,7 @@ title: NameCursorState
 type: object
 additionalProperties: false
 required: [has_more, next_after]
-description: Cursor state for one ownership list.
+description: Cursor state for one authorship list.
 
 properties:
   has_more:

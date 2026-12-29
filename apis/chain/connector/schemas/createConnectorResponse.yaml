@@ -3,7 +3,7 @@
 title: CreateConnectorResponse
 type: object
 additionalProperties: false
-required: [name, owner, address, format_hash]
+required: [name, author, address, format_hash]
 description: Connector create response payload.
 
 properties:
@@ -11,7 +11,7 @@ properties:
     type: string
     description: Connector name.
 
-  owner:
+  author:
     $ref: "../../../../shared/schemas/address.yaml"
 
   address:

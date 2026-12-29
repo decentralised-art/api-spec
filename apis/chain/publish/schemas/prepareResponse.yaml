@@ -2,7 +2,7 @@
 
 title: PrepareResponse
 description: >
-  Either the transaction the owner's wallet must send, or, when the registry
+  Either the transaction the author's wallet must send, or, when the registry
   already holds this exact publication, the existing registration.
 oneOf:
   - $ref: "preparedPublication.yaml"

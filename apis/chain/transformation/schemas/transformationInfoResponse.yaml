@@ -3,7 +3,7 @@
 title: TransformationInfoResponse
 type: object
 additionalProperties: false
-required: [name, args_count, runtime_code, owner, address]
+required: [name, args_count, runtime_code, author, address]
 description: >
   Transformation information. The Solidity source is an execution input kept in local
   storage or a verified artifact and is never served.
@@ -25,7 +25,7 @@ properties:
     pattern: '^0x[0-9a-f]*$'
     description: Deployed runtime bytecode as 0x-prefixed hex, or null while the registry does not hold it.
 
-  owner: { $ref: "../../../../shared/schemas/address.yaml" }
+  author: { $ref: "../../../../shared/schemas/address.yaml" }
 
   address:
     type: string

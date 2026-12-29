@@ -106,7 +106,11 @@ paths:
             application/json:
               schema: { $ref: "schemas/createTransformationResponse.yaml" }
         "400":
-          description: Invalid request.
+          description: >
+            Invalid request: malformed fields, a missing or out-of-range `args_count`, a body
+            that does not compile, code outside the function body, or an `args[N]` read with an
+            integer literal N at or past `args_count` (the message gives its line and column in
+            `sol_src`).
           content:
             application/json:
               schema: { $ref: ../../../shared/schemas/error.yaml }
@@ -120,8 +124,50 @@ paths:
           content:
             application/json:
               schema: { $ref: ../../../shared/schemas/error.yaml }
+        "403":
+          description: >-
+            The author's local storage quota (entity count or definition bytes) is exhausted, or
+            creation is disabled: the server runs without its local EVM event source, so entities
+            created on it never reach its registry.
+          content:
+            application/json:
+              schema: { $ref: ../../../shared/schemas/error.yaml }
+        "413":
+          description: The definition exceeds the local definition size limit.
+          content:
+            application/json:
+              schema: { $ref: ../../../shared/schemas/error.yaml }
+        "429":
+          description: >
+            The author's, or the requesting client's, previous local creation finished too
+            recently. The client is identified as for `/feed/stream`.
+          headers:
+            Retry-After:
+              schema: { type: integer, minimum: 1 }
+              description: Seconds to wait before retrying.
+          content:
+            application/json:
+              schema: { $ref: ../../../shared/schemas/error.yaml }
         "503":
-          description: Live on-chain name check is unavailable.
+          description: Live on-chain name check is unavailable, or another local creation is in progress (then with Retry-After).
+          headers:
+            Retry-After:
+              schema: { type: integer, minimum: 1 }
+              description: Seconds to wait before retrying.
+          content:
+            application/json:
+              schema: { $ref: ../../../shared/schemas/error.yaml }
+        "507":
+          description: Server-wide local storage capacity is exhausted.
+          content:
+            application/json:
+              schema: { $ref: ../../../shared/schemas/error.yaml }
+        "500":
+          description: >
+            The server could not build the entity itself (for example, the compiler could not
+            run, or its local storage could not be inspected), or the definition could not be
+            saved, in which case the entity may be registered for simulation until the server
+            restarts.
           content:
             application/json:
               schema: { $ref: ../../../shared/schemas/error.yaml }

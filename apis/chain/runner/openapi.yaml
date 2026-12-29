@@ -36,10 +36,12 @@ paths:
       operationId: POST_execute
       summary: Execute on chain
       description: >
-        eth_call of Runner.gen on the configured runner, pinned to the block the
-        server's execute block tag resolves to. The chain decides whether the
-        connector exists; the server's own registry is not consulted. No login
-        is required: an eth_call sends no transaction and costs no gas.
+        One eth_call of Runner.genWithPaths (the particle values of every scalar
+        and their paths, in the same order, from one walk of the connector) on the
+        configured runner, pinned to the block the server's execute block tag
+        resolves to. The chain decides whether the connector exists; the server's own
+        registry is not consulted. No login is required: an eth_call sends no
+        transaction and costs no gas.
 
       requestBody:
         required: true
@@ -105,7 +107,8 @@ paths:
         published, and connectors published on chain. A connector that exists
         only on chain is first deployed locally together with its
         dependencies, from their verified artifacts. No login is required, and
-        the result carries no chain provenance.
+        the result carries no chain provenance. The run has the gas cap of
+        POST /execute.
 
       requestBody:
         required: true
@@ -126,7 +129,15 @@ paths:
                   $ref: "schemas/particlesResultItem.yaml"
 
         "400":
-          description: Bad request, or execution rejected by the runner.
+          description: Bad request, or execution rejected by the runner or out of gas under the cap.
+          content:
+            application/json:
+              schema: { $ref: ../../../shared/schemas/error.yaml }
+
+        "403":
+          description: >
+            Simulation is disabled: the server runs without its local EVM event
+            source, so entities created on it never reach its registry.
           content:
             application/json:
               schema: { $ref: ../../../shared/schemas/error.yaml }
@@ -146,7 +157,9 @@ paths:
         "503":
           description: >
             The connector exists only on chain and cannot be simulated yet: the
-            verified artifacts of it or its dependencies are not available.
+            verified artifacts of it or its dependencies are not available. Or
+            concurrent requests kept switching the local and chain registration
+            of its name; retry.
           content:
             application/json:
               schema: { $ref: ../../../shared/schemas/error.yaml }
