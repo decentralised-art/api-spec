@@ -4,7 +4,7 @@ title: AlreadyPublished
 type: object
 additionalProperties: false
 required: [status, kind, name, address, author, content_hash]
-description: The registry already holds this exact publication; nothing to send.
+description: The registry already holds this exact publication, sent by the caller; nothing to send.
 
 properties:
   status:

@@ -3,7 +3,8 @@
 title: PrepareResponse
 description: >
   Either the transaction the author's wallet must send, or, when the registry
-  already holds this exact publication, the existing registration.
+  already holds this exact publication sent by the caller, the existing
+  registration.
 oneOf:
   - $ref: "preparedPublication.yaml"
   - $ref: "alreadyPublished.yaml"

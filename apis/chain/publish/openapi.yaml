@@ -137,8 +137,9 @@ paths:
               schema: { $ref: "schemas/publishError.yaml" }
         "409":
           description: >
-            The registry holds different content under this name, or connector
-            dependencies are `missing` or `mismatched`.
+            The registry holds different content under this name, or this
+            publication sent by another account, which holds the name there, or
+            connector dependencies are `missing` or `mismatched`.
           content:
             application/json:
               schema: { $ref: "schemas/publishError.yaml" }
@@ -216,6 +217,8 @@ paths:
           description: >
             The account nonce is already used, another transaction with it is pending,
             or the local definition no longer has this content hash. Prepare again.
+            Also answered, with `missing` or `mismatched` names, when a connector
+            dependency is no longer on the registry as /prepare found it.
           content:
             application/json:
               schema: { $ref: "schemas/publishError.yaml" }
